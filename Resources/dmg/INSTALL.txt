@@ -44,4 +44,15 @@ that everybody has to agree first.
 Your recordings and transcripts stay on your own devices.
 
 
-Scribe is free. (c) 2026 Basel AbdulMajid. MIT licence.
+Scribe is free
+--------------
+
+There is nothing to buy. If it saves you time and you would like to give
+something back, the details are here, and only here:
+
+    https://github.com/BaselAbdul/Scribe#support-scribe
+
+The guide, with pictures, is there too.
+
+
+(c) 2026 Basel AbdulMajid. MIT licence.

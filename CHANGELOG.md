@@ -13,4 +13,5 @@ The first public version.
   Mac over your own Wi-Fi.
 - The Apple Watch listens by itself, until you stop it or for a time you choose.
 - Shares a meeting with Claude or ChatGPT when you ask, and only then.
+- A new Mac is told what it still needs, and fetches it with one press.
 - No account, no server, no tracking.

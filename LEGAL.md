@@ -40,6 +40,15 @@ Scribe is given away for nothing, as it is, with no warranty of any kind, under 
 [MIT licence](LICENSE). To the extent the law allows, its author is not liable for any loss
 that comes from using it, including lost or incomplete recordings.
 
+## Donations
+
+Donations are voluntary gifts to the author, Basel AbdulMajid. Nothing is sold or promised in
+return: no support, no features, no licence beyond the one everybody has. They are not
+donations to a charity, are probably not tax-deductible, and are not normally returned. If you
+sent something by mistake, [open an issue](https://github.com/BaselAbdul/Scribe/issues) without
+any bank details in it. The only place where the bank details are given is
+[the project's page](README.md#support-scribe).
+
 ## Signing
 
 The app is signed with a certificate that Basel AbdulMajid made. It has not been checked or

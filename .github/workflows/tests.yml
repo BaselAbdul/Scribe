@@ -23,5 +23,14 @@ jobs:
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && swift --version
       - name: Build
         run: swift build --build-tests
+      # One group after another. These machines have three processors, and some of the tests
+      # wait for each other's timing.
       - name: Test
-        run: swift test --skip-build
+        run: |
+          failed=0
+          for group in ScribeCoreTests ScribeInsightTests ScribeListenTests ScribeConnectorTests ScribeLinkTests; do
+            echo "::group::$group"
+            perl -e 'alarm 240; exec @ARGV' swift test --skip-build --no-parallel --filter "$group" || { failed=1; echo "::error::$group failed or took too long"; }
+            echo "::endgroup::"
+          done
+          exit $failed

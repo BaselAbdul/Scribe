@@ -298,6 +298,7 @@ struct AboutSection: View {
         Section {
             LabeledContent("Version", value: version)
             Link("Scribe on GitHub", destination: URL(string: "https://github.com/BaselAbdul/Scribe")!)
+            Link("Support Scribe", destination: URL(string: "https://github.com/BaselAbdul/Scribe#support-scribe")!)
             Link("Privacy", destination: URL(string: "https://github.com/BaselAbdul/Scribe/blob/main/PRIVACY.md")!)
         } header: { Text("About") } footer: {
             Text("Made by Basel AbdulMajid. © 2026. Free under the MIT licence. Uses whisper.cpp, © The ggml authors, also under the MIT licence.")

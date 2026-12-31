@@ -6,7 +6,7 @@
   <a href="https://github.com/BaselAbdul/Scribe/releases/latest"><b>Download for Mac</b></a> &nbsp;·&nbsp;
   <a href="docs/Scribe_User_Guide.pdf"><b>The guide, with pictures</b></a> &nbsp;·&nbsp;
   <a href="PRIVACY.md"><b>Privacy</b></a> &nbsp;·&nbsp;
-  <a href="#support-scribe"><b>Support</b></a>
+  <a href="#support-scribe"><b>Support Scribe</b></a>
 </p>
 
 Scribe listens to your meetings, writes down what was said in **English, Urdu and Hindi**, even
@@ -16,9 +16,25 @@ promised what, and what is still open.
 It runs on your **Mac**, **iPhone** and **Apple Watch**. Everything happens on your own devices.
 There is no account, no subscription and no server.
 
-> ### Support Scribe
-> Scribe is free, and stays free. If it saves you time and you would like to give something
-> back, a way to do that is being set up here. Until then, a ⭐ helps other people find it.
+## Support Scribe
+
+Scribe is free, and stays free. If it saves you time and you would like to give something back,
+you can send any amount by bank transfer. Thank you.
+
+| | |
+|---|---|
+| **Account title** | BASEL ABDUL MAJID |
+| **Bank** | HBL (Habib Bank Limited), Pakistan |
+| **IBAN** | PK80 HABB 0018 5370 0001 5803 |
+
+To copy the IBAN:
+
+```text
+PK80HABB0018537000015803
+```
+
+<sub>A donation is a gift. It buys nothing, and everybody gets the same app. Always take these
+details from this page, <b>github.com/BaselAbdul/Scribe</b>, and from nowhere else. A ⭐ helps too.</sub>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/guide/images/today-dark.jpg">

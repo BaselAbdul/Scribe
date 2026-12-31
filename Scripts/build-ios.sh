@@ -125,8 +125,10 @@ print(best[1] if best else "")
         exit 1
     fi
     DESTINATION="platform=iOS Simulator,id=$UDID"
-    # No Apple ID is signed in, and a simulator build does not need one.
-    SIGNING=(CODE_SIGNING_ALLOWED=NO)
+    # Signed by nobody in particular, which needs no Apple ID. Not unsigned: then the app has
+    # no entitlements, its parts cannot share anything, and the system's Shortcuts service
+    # refuses to talk to the Listen control, which WidgetKit answers by ending the extension.
+    SIGNING=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
     printf '    simulator: %s\n' "$UDID"
 fi
 
