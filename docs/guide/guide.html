@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scribe: the friendly guide</title>
+<style>
+/* The Mac's own typefaces, which allow being embedded in a document (OS/2 fsType 0). */
+@font-face { font-family: "Sans"; src: url(file:///System/Library/Fonts/SFNS.ttf); font-weight: 100 900 }
+@font-face { font-family: "Serif"; src: url(file:///System/Library/Fonts/NewYork.ttf); font-weight: 400 900 }
+@page { size: 210mm 297mm; margin: 0 }
+:root { --ink: #16161d; --slate: #41424f; --quiet: #565762; --silver: #b0afae; --line: rgba(22,22,29,.10); --paper: #fbfbfa;
+  --prism: conic-gradient(from 210deg, #b9b8b8 0deg, #5ce0c7 25deg, #5c9eff 50deg, #8c70ff 76deg, #f26bc7 101deg, #b9b8b8 133deg, #b9b8b8 173deg, #f5d873 202deg, #ff9e66 227deg, #f26bc7 252deg, #8c70ff 277deg, #5c9eff 302deg, #b9b8b8 338deg) }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+html { font: 12.4pt/1.52 "Sans", "Helvetica Neue", sans-serif; color: var(--ink); letter-spacing: -.013em; -webkit-font-smoothing: antialiased }
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; break-after: page; padding: 21mm 20mm 20mm; background: url(images/page.jpg) center/100% 100% }
+.page:nth-child(odd) { background-image: url(images/page2.jpg) }
+.page:last-child { break-after: auto }
+h1, h2, .serif { font-family: "Serif", Georgia, serif; font-weight: 600; letter-spacing: -.01em }
+h1 { font-size: 33pt; line-height: 1.12; margin-bottom: 4mm }
+h2 { font-size: 16.5pt; line-height: 1.25; margin-bottom: 1.6mm }
+h3 { font-size: 12.4pt; font-weight: 640; margin-bottom: .4mm }
+.kicker { font-size: 10pt; font-weight: 600; color: var(--quiet); margin-bottom: 3mm }
+.lead { font-size: 15.5pt; line-height: 1.46; color: var(--slate); max-width: 158mm; margin-bottom: 8mm }
+p + p { margin-top: 2.4mm }
+b, strong { font-weight: 640 }
+.quiet { color: var(--quiet) } .small { font-size: 10.6pt; line-height: 1.48 }
+a { color: inherit; text-decoration: none }
+.foot { position: absolute; left: 20mm; right: 20mm; bottom: 10mm; display: flex; justify-content: space-between; font-size: 9pt; color: var(--quiet) }
+/* Glass */
+.glass { background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(255,255,255,.74)); border: 1px solid #fff; border-radius: 6mm; box-shadow: 0 0 0 .6px rgba(22,22,29,.09), 0 5mm 12mm rgba(22,22,29,.09); padding: 6mm 7mm }
+.prism { position: relative; z-index: 0; border-radius: 6mm; padding: 6mm 7mm }
+.prism::before { content: ""; position: absolute; inset: -1mm; border-radius: 7mm; background: var(--prism); filter: blur(3mm); opacity: .5; z-index: -2 }
+.prism::after { content: ""; position: absolute; inset: 0; border-radius: 6mm; border: 1.7px solid transparent; background: linear-gradient(#fefefd, #f7f7f8) padding-box, var(--prism) border-box; z-index: -1 }
+.shot { display: block; width: 100%; border-radius: 3.2mm; box-shadow: 0 0 0 .6px rgba(22,22,29,.16), 0 6mm 15mm rgba(22,22,29,.16) }
+.grid { display: grid; gap: 5mm } .two { grid-template-columns: 1fr 1fr } .three { grid-template-columns: repeat(3, 1fr) }
+.gap { margin-top: 7mm } .gap-s { margin-top: 4.5mm }
+/* Steps */
+.steps { display: grid; gap: 5.2mm }
+.step { display: grid; grid-template-columns: 11mm 1fr; gap: 5mm; align-items: start }
+.n { width: 11mm; height: 11mm; border-radius: 50%; background: linear-gradient(180deg, #41424f, #16161d); color: var(--paper); font: 600 14pt/11mm "Serif", serif; text-align: center; box-shadow: inset 0 .4mm 0 rgba(255,255,255,.28), 0 1.4mm 3.4mm rgba(22,22,29,.28) }
+.n.s { width: 7mm; height: 7mm; font-size: 9.6pt; line-height: 7mm }
+/* Things that look like Scribe's own */
+.btn, .chip { font-family: "Sans", sans-serif; letter-spacing: 0; margin: 0 .5mm }
+.btn { display: inline-flex; align-items: center; gap: 1.8mm; background: linear-gradient(180deg, #41424f, #16161d); color: var(--paper); font-weight: 600; font-size: 11pt; line-height: 1; padding: 2.1mm 4.4mm; border-radius: 99mm; box-shadow: inset 0 .3mm 0 rgba(255,255,255,.3); white-space: nowrap; vertical-align: .2mm }
+.chip { display: inline-block; background: rgba(22,22,29,.075); font-weight: 600; font-size: 10.6pt; line-height: 1; padding: 1.7mm 3.2mm; border-radius: 99mm; white-space: nowrap; vertical-align: .2mm }
+kbd { display: inline-block; font: 600 10.6pt/1 "Sans"; background: #fff; border-radius: 1.6mm; padding: 1.7mm 2.4mm; box-shadow: 0 0 0 .6px rgba(22,22,29,.22), 0 .7mm 0 rgba(22,22,29,.16); white-space: nowrap }
+.tip { display: grid; grid-template-columns: 7mm 1fr; gap: 3.6mm; align-items: start }
+.tip svg { width: 7mm; height: 7mm; margin-top: .3mm }
+svg { stroke: var(--ink); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+.ico { width: 10mm; height: 10mm; display: block; margin-bottom: 2.6mm }
+/* Numbered places on a picture */
+.map { position: relative } .map i { position: absolute; width: 6mm; height: 6mm; margin: -3mm 0 0 -3mm; border-radius: 50%; background: var(--ink); color: #fff; font: 700 8.6pt/6mm "Sans"; text-align: center; box-shadow: 0 0 0 .5mm #fff, 0 1mm 2.6mm rgba(22,22,29,.4) }
+.map.fine i { width: 4.3mm; height: 4.3mm; margin: -2.15mm 0 0 -2.15mm; font-size: 7pt; line-height: 4.3mm; box-shadow: none }
+.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 3.6mm 8mm } .legend div { display: grid; grid-template-columns: 7mm 1fr; gap: 3.4mm }
+/* Devices */
+.phone { border-radius: 8.4mm; padding: 1.7mm; background: linear-gradient(145deg, #4b4c5a, #16161d 40%); box-shadow: 0 7mm 16mm rgba(22,22,29,.24) } .phone img { display: block; width: 100%; border-radius: 6.8mm }
+.watch { position: relative; border-radius: 13mm; padding: 3.4mm; background: linear-gradient(145deg, #565765, #16161d 45%); box-shadow: 0 7mm 16mm rgba(22,22,29,.28) } .watch img { display: block; width: 100%; border-radius: 9.8mm }
+.watch::after { content: ""; position: absolute; right: -1.6mm; top: 32%; width: 2.4mm; height: 9mm; border-radius: 1mm; background: linear-gradient(90deg, #16161d, #6b6c7a) }
+/* Tables and lists */
+table { width: 100%; border-collapse: collapse } td, th { text-align: left; vertical-align: top; padding: 2.7mm 0; border-bottom: .6px solid var(--line) } tr:last-child td { border-bottom: 0 } th { font-size: 10pt; color: var(--quiet); font-weight: 600; padding-top: 0 } td + td, th + th { padding-left: 6mm }
+.tight td { padding: 1.75mm 0 } .tight td + td { padding-left: 6mm }
+.toc a { display: grid; grid-template-columns: 1fr auto; gap: 6mm; padding: 2.75mm 0; border-bottom: .6px solid var(--line); font-size: 13pt } .toc a:last-child { border-bottom: 0 } .toc span { color: var(--quiet); font-variant-numeric: tabular-nums }
+.qa { display: grid; gap: 4.6mm } .qa p { color: var(--slate) }
+.bars { display: flex; align-items: flex-end; gap: .8mm; height: 8mm } .bars u { display: block; text-decoration: none; border-radius: .6mm }
+.b1 { height: 7mm; background: linear-gradient(180deg, #41424f, #16161d) } .b2 { height: 3.6mm; background: var(--silver) } .b3 { height: 1mm; background: var(--silver) } .b4 { height: 7mm; border: 1px dashed var(--ink); background: rgba(22,22,29,.06) } .b5 { height: 7mm; border: 1px solid var(--ink) }
+/* Cover */
+.cover { background: url(images/cover.jpg) center/100% 100% !important; color: #f4f3f1; padding: 0 }
+.cover .in { position: absolute; left: 20mm; right: 20mm; bottom: 30mm } .cover h1 { font-size: 66pt; margin-bottom: 3mm } .cover p { font-size: 18pt; line-height: 1.4; color: #cfced3; max-width: 130mm }
+.rule { width: 46mm; height: .9mm; border-radius: 1mm; margin: 8mm 0 6mm; background: linear-gradient(90deg, #5ce0c7, #5c9eff, #8c70ff, #f26bc7, #ff9e66, #f5d873) } .cover .meta { font-size: 11pt; color: #a9a8b0 }
+.dark { background: linear-gradient(180deg, #2a2a35, #16161d); color: #f4f3f1; border-radius: 6mm; padding: 6mm 7mm; box-shadow: inset 0 .3mm 0 rgba(255,255,255,.18), 0 5mm 12mm rgba(22,22,29,.22) } .dark .quiet, .dark p { color: #c9c8cf } .dark svg { stroke: #f4f3f1 }
+</style>
+</head>
+<body>
+
+<section class="page cover"><div class="in">
+  <h1>Scribe</h1>
+  <p>Every meeting, written down<br>and understood.</p>
+  <div class="rule"></div>
+  <p class="meta">The friendly guide, for Mac, iPhone and Apple Watch</p>
+</div></section>
+
+<section class="page" data-title="What it does for you">
+  <h1>You talk.<br>Scribe takes care of the rest.</h1>
+  <p class="lead">It listens to your meetings, writes down every word, and finds what you need to know. You can put the pen away.</p>
+  <div class="grid two">
+    <div class="glass"><svg class="ico" viewBox="0 0 24 24"><path d="M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2"/></svg><h2>It writes it down</h2><p>In English, Urdu and Hindi, even when people mix them in one sentence.</p></div>
+    <div class="glass"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16v4M17 18h4"/></svg><h2>It tells you what matters</h2><p>What was decided, who promised what, and what is still open. In plain English.</p></div>
+    <div class="glass"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6l1.6 1.6L8.5 4.7M4 13l1.6 1.6 2.9-2.9M4 20l1.6 1.6 2.9-2.9M12 6h8M12 13h8M12 20h8"/></svg><h2>It keeps your promises</h2><p>What you owe, what others owe you, and what is late. From every meeting, in one list.</p></div>
+    <div class="glass"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 4v-4H4zM9.8 9a2.2 2.2 0 1 1 3 2c-.6.3-.8.6-.8 1.2M12 14v.01"/></svg><h2>It answers questions</h2><p>“What did we decide about the budget?” It finds the moment, and plays it to you.</p></div>
+  </div>
+  <div class="dark gap"><div class="tip"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/></svg><div><h2>It stays with you</h2><p>The listening, the writing and the thinking happen on your own devices. There is no account, no subscription, and no server of ours. We could not hear your meetings if we wanted to.</p></div></div></div>
+</section>
+
+<section class="page" data-title="Find what you need">
+  <h1>What would you like to do?</h1>
+  <p class="lead">Tap a line to go there. First time? Just turn the page.</p>
+  <div class="glass toc" style="padding: 3mm 7mm">
+    <a href="#setup">Put Scribe on my Mac, once<span data-to="setup"></span></a>
+    <a href="#first">Record my first meeting<span data-to="first"></span></a>
+    <a href="#window">Find my way around<span data-to="window"></span></a>
+    <a href="#recording">Pause, mute, or mark a moment<span data-to="recording"></span></a>
+    <a href="#summary">See what came of a meeting<span data-to="summary"></span></a>
+    <a href="#check">Check that it is right<span data-to="check"></span></a>
+    <a href="#transcript">Read every word, or put one right<span data-to="transcript"></span></a>
+    <a href="#promises">Keep track of promises<span data-to="promises"></span></a>
+    <a href="#ask">Ask a question<span data-to="ask"></span></a>
+    <a href="#iphone">Use my iPhone<span data-to="iphone"></span></a>
+    <a href="#watch">Use my Apple Watch<span data-to="watch"></span></a>
+    <a href="#share">Send a meeting to somebody, or to Claude or ChatGPT<span data-to="share"></span></a>
+    <a href="#better">Get better results<span data-to="better"></span></a>
+    <a href="#privacy">Know who can see my meetings<span data-to="privacy"></span></a>
+    <a href="#help">Fix something<span data-to="help"></span></a>
+  </div>
+</section>
+
+<section class="page" id="setup" data-title="Put Scribe on your Mac">
+  <p class="kicker">Start here. You only do this once.</p>
+  <h1>Put Scribe on your Mac</h1>
+  <p class="lead">You need a Mac with an Apple chip and macOS 26 or later.</p>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><div><h2>Download it</h2><p>It is free. Go to <a href="https://github.com/BaselAbdul/Scribe/releases/latest"><b><u>github.com/BaselAbdul/Scribe</u></b></a>, choose <b>Releases</b>, and download the file that ends in <b>.dmg</b>. Open it, and drag Scribe onto <b>Applications</b>.</p></div></div>
+    <div class="step"><div class="n">2</div><div><h2>Tell your Mac that it is all right</h2><p>The first time, your Mac says that it could not check Scribe. That is because Scribe comes from GitHub and not from the App Store. Open <span class="chip">System Settings</span> then <span class="chip">Privacy &amp; Security</span>, scroll down, and press <span class="chip">Open Anyway</span>.</p></div></div>
+    <div class="step"><div class="n">3</div><div><h2>Let Scribe hear you</h2><p>The first time you press Record, your Mac asks about the <b>microphone</b>. Press <span class="chip">Allow</span>.</p></div></div>
+    <div class="step"><div class="n">4</div><div><h2>Let Scribe hear the others</h2><p>Your Mac calls this <b>Screen &amp; System Audio Recording</b>. It is how Scribe hears people on a call. Allow it in System Settings, then quit Scribe and open it again.</p></div></div>
+  </div>
+  <div class="glass gap"><div class="tip"><svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></svg><div><h2>Did it work?</h2><p>In Scribe, open <b>Settings</b>, then <b>Permissions</b>. It says “Everything needed to record is in place.”</p></div></div></div>
+</section>
+
+<section class="page" id="ready" data-title="Get it ready">
+  <p class="kicker">Still only once</p>
+  <h1>Get it ready</h1>
+  <p class="lead">Two downloads, and then Scribe works without the internet.</p>
+  <div class="map"><img class="shot" src="images/first.jpg" alt="Scribe on a new Mac, with two downloads to press" style="height: 98mm; object-fit: cover; object-position: top"><i style="left: 77.2%; top: 35.3%">1</i><i style="left: 76.4%; top: 45.8%">2</i></div>
+  <div class="steps gap">
+    <div class="step"><div class="n">1</div><div><h2>To write down what is said</h2><p>Press <span class="chip">Download</span>. This is Whisper, which turns speech into words. It is under 1 GB.</p></div></div>
+    <div class="step"><div class="n">2</div><div><h2>To understand your meetings</h2><p>Press <span class="chip">Get Ollama</span>, and install it like any app. Then Scribe shows you one line to copy. Open <b>Terminal</b>, paste it, and press Return. It is about 8 GB, so it takes a while.</p></div></div>
+  </div>
+  <p class="gap">When the box has gone, you are ready. You will not see it again.</p>
+  <p class="small quiet gap-s">In a hurry? Do the first one now and the second one later. Your meetings are kept, and Scribe can read them afterwards. A Mac with 16 GB of memory or more is best for the second one.</p>
+</section>
+
+<section class="page" id="first" data-title="Your first meeting">
+  <h1>Your first meeting,<br>in three steps</h1>
+  <div class="steps gap">
+    <div class="step"><div class="n">1</div><div><h2>When it starts, press <span class="btn">◉ Record</span></h2><p>It is at the top right of the window, always in the same place. Scribe hears you <b>and</b> everyone on the call, in any app.</p></div></div>
+    <div class="step"><div class="n">2</div><div><h2>When it ends, press <span class="btn">■ Stop</span></h2><p>It is the same button. Your recording is saved at once.</p></div></div>
+    <div class="step"><div class="n">3</div><div><h2>Have a coffee</h2><p>Then open <b>Meetings</b>. A short summary is waiting at the top, with your promises under it.</p></div></div>
+  </div>
+  <img class="shot gap" src="images/live.jpg" alt="Scribe on the Mac, with the Record button at the top right" style="height: 84mm; object-fit: cover; object-position: top">
+  <div class="glass gap small tip" style="padding: 4.6mm 6mm"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.01M12 3l9.5 17h-19z"/></svg><div><b>Tell people that you are recording.</b> It is polite, and in many countries it is the law: everyone may have to agree first. Asking takes five seconds. “I am recording this so I can take notes. Is that all right?”</div></div>
+</section>
+
+<section class="page" id="window" data-title="Around the window">
+  <h1>Around the window</h1>
+  <p class="lead">Six places on the left, and one button. That is all of it.</p>
+  <div class="map fine"><img class="shot" src="images/today.jpg" alt="The Today page on the Mac" style="height: 114mm; object-fit: cover; object-position: top">
+    <i style="left: 12.1%; top: 9.1%">1</i><i style="left: 12.1%; top: 13.4%">2</i><i style="left: 12.1%; top: 17.7%">3</i><i style="left: 12.1%; top: 22%">4</i><i style="left: 12.1%; top: 28%">5</i><i style="left: 12.1%; top: 32.3%">6</i><i style="left: 88%; top: 3.6%">7</i></div>
+  <div class="legend gap">
+    <div><div class="n s">1</div><p><b>Today.</b> What needs you now.</p></div>
+    <div><div class="n s">2</div><p><b>Meetings.</b> Every recording.</p></div>
+    <div><div class="n s">3</div><p><b>Promises.</b> Yours, and theirs.</p></div>
+    <div><div class="n s">4</div><p><b>Ask.</b> Find words and answers.</p></div>
+    <div><div class="n s">5</div><p><b>Live.</b> The words, as spoken.</p></div>
+    <div><div class="n s">6</div><p><b>Settings.</b> You rarely need them.</p></div>
+    <div><div class="n s">7</div><p><b>Record.</b> Then Stop, here too.</p></div>
+  </div>
+  <div class="prism gap"><h2>A rim of colour means AI</h2><p>Scribe is black, white and grey. When something has an edge of coloured light, like this box, the AI on your Mac wrote it, or you can ask it something there. Nothing else has a colour.</p></div>
+</section>
+
+<section class="page" id="recording" data-title="While you record">
+  <h1>While you record</h1>
+  <p class="lead">You can forget about Scribe until the end. These are here if you want them.</p>
+  <div class="glass"><table>
+    <tr><td style="width: 40mm"><b>Mark a moment</b></td><td>“That was important.” Press it, and find that moment again later.</td><td style="width: 34mm; text-align: right"><kbd>⌘ D</kbd></td></tr>
+    <tr><td><b>Mute</b></td><td>Leaves out <b>your</b> voice. The others are still recorded.</td><td style="text-align: right"><kbd>⇧ ⌘ M</kbd></td></tr>
+    <tr><td><b>Pause</b></td><td>Stops for a while. Press Resume to go on in the same recording.</td><td></td></tr>
+    <tr><td><b>Stop</b></td><td>Ends it and saves it.</td><td style="text-align: right"><kbd>⌘ .</kbd></td></tr>
+  </table></div>
+  <div class="grid gap" style="grid-template-columns: 74mm 1fr; gap: 9mm; align-items: center">
+    <img class="shot" src="images/menu.jpg" alt="Scribe in the menu bar">
+    <div class="steps">
+      <div><h2>From the menu bar</h2><p>Scribe is also at the top of your screen, next to the clock. Start and stop there without leaving your call.</p></div>
+      <div><h2>Let it stop by itself</h2><p>Next to <b>Stops</b>, choose 15 minutes, 30 minutes, 1 hour or 2 hours.</p></div>
+      <div><h2>Let it notice meetings</h2><p>In <span class="chip">Settings</span> then <span class="chip">Finding Meetings</span>, Scribe can ask you when a call starts, and again when it ends.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="summary" data-title="Read a meeting in one minute">
+  <h1>Read a meeting<br>in one minute</h1>
+  <p class="lead">Open <b>Meetings</b> and choose one. Read from the top, and stop whenever you know enough.</p>
+  <div class="map"><img class="shot" src="images/meeting.jpg" alt="A meeting’s summary on the Mac" style="height: 116mm; object-fit: cover; object-position: top">
+    <i style="left: 74%; top: 19.9%">1</i><i style="left: 61.2%; top: 25%">2</i><i style="left: 56.2%; top: 33%">3</i><i style="left: 42.9%; top: 57.3%">4</i><i style="left: 58.2%; top: 86%">5</i></div>
+  <div class="legend gap" style="grid-template-columns: 1fr">
+    <div><div class="n s">1</div><p><b>Who was there.</b> Click a name to say who it is.</p></div>
+    <div><div class="n s">2</div><p><b>Summary or Transcript.</b> The short version, or every word.</p></div>
+    <div><div class="n s">3</div><p><b>In short.</b> The whole meeting in a few sentences.</p></div>
+    <div><div class="n s">4</div><p><b>The strip.</b> Every minute, and what became of it. See the next page.</p></div>
+    <div><div class="n s">5</div><p><b>You promised.</b> Then theirs, what was decided, and what is open.</p></div>
+  </div>
+  <p class="small quiet gap-s">The summary is always in English, whatever was spoken. An hour’s meeting takes about 20 minutes to read.</p>
+</section>
+
+<section class="page" id="check" data-title="Trust it, and check it">
+  <h1>Trust it, and check it</h1>
+  <p class="lead">AI makes mistakes. So Scribe never just tells you something. It shows you where it heard it.</p>
+  <div class="glass"><h2>Press the time, and hear it</h2><p>Under everything it found is a small button, like <span class="chip">▶ 7:54</span>, and the words that were said. Press it to hear that moment. If nobody said it, Scribe does not show it.</p></div>
+  <div class="glass gap-s"><h2>See what might be missing</h2><p style="margin-bottom: 4mm">The strip under the summary is the whole meeting, from left to right.</p>
+    <table class="small"><tr><td style="width: 30mm"><div class="bars"><u class="b1" style="width: 26mm"></u></div></td><td>Understood. It is in the summary, or about something that is.</td></tr>
+    <tr><td><div class="bars"><u class="b2" style="width: 26mm"></u></div></td><td>Small talk. Left out on purpose.</td></tr>
+    <tr><td><div class="bars"><u class="b4" style="width: 26mm"></u></div></td><td>Not clear enough to rely on. Click it to hear it.</td></tr>
+    <tr><td><div class="bars"><u class="b5" style="width: 26mm"></u></div></td><td>Not read. Something here may be missing from the summary.</td></tr></table></div>
+  <div class="grid gap-s" style="grid-template-columns: 1fr 78mm; gap: 8mm; align-items: center">
+    <div><h2>Help it with a hard moment</h2><p>If a line was hard to hear, Scribe asks. Press <span class="chip">Settle Them</span>. It plays the moment, and you press <kbd>1</kbd> or <kbd>2</kbd>, or type what was said.</p><p>The summary is put right by itself.</p></div>
+    <img class="shot" src="images/review.jpg" alt="Choosing what was really said">
+  </div>
+  <p class="small quiet gap-s">Something wrong in the list? Open its <b>⋯</b> menu and choose <b>This Is Wrong</b>. You can undo it.</p>
+</section>
+
+<section class="page" id="transcript" data-title="Every word">
+  <h1>Every word</h1>
+  <p class="lead">Choose <b>Transcript</b> at the top of a meeting. It is everything that was said, in the language it was said in.</p>
+  <img class="shot" src="images/transcript.jpg" alt="A transcript in English, Urdu and Hindi" style="height: 122mm; object-fit: cover; object-position: top">
+  <div class="grid two gap">
+    <div><h2>Hear a line</h2><p>Click it. It plays from there.</p></div>
+    <div><h2>Put a line right</h2><p>Right-click it and choose <b>Correct This Line…</b> Your words are kept for good.</p></div>
+    <div><h2>Read it your way</h2><p><span class="chip">As Spoken</span> <span class="chip">Roman Letters</span> <span class="chip">English</span></p></div>
+    <div><h2>Find a word</h2><p>Type it in <b>Find in this meeting</b>.</p></div>
+    <div><h2>Say who is who</h2><p>Click <b>Name…</b> next to “Speaker 2”. You only do it once for a meeting.</p></div>
+    <div><h2>Dots under a word?</h2><p>Scribe was not sure that it heard it well. Listen before you rely on it.</p></div>
+  </div>
+</section>
+
+<section class="page" id="promises" data-title="Never forget a promise">
+  <h1>Never forget a promise</h1>
+  <p class="lead">“I will send it on Monday.” You said it, and Scribe wrote it down.</p>
+  <img class="shot" src="images/promises.jpg" alt="The Promises page" style="height: 100mm; object-fit: cover; object-position: top">
+  <div class="steps gap">
+    <div class="step"><div class="n s">✓</div><div><h2>Done? Click the circle</h2><p>It is ticked off everywhere, on your iPhone too.</p></div></div>
+    <div class="step"><div class="n s">!</div><div><h2>Want a nudge? Press <span class="chip">Add Reminder…</span></h2><p>It goes into Apple’s Reminders, on the day that was said. Nothing is added until you press it.</p></div></div>
+    <div class="step"><div class="n s">↻</div><div><h2>Said it twice? It is still one promise</h2><p>If it comes up again next week, Scribe keeps it as one, with both moments to listen to.</p></div></div>
+  </div>
+  <p class="small quiet gap-s"><b>Today</b> shows only what is late or due now. <b>Promises</b> has everything, including what other people owe you.</p>
+</section>
+
+<section class="page" id="ask" data-title="Ask anything">
+  <h1>Ask anything</h1>
+  <p class="lead">Open <b>Ask</b>. Type a word, or a question, and press Return.</p>
+  <img class="shot" src="images/ask.jpg" alt="The Ask page" style="height: 88mm; object-fit: cover; object-position: top">
+  <div class="prism gap"><h2>Good questions to try</h2>
+    <div class="grid two" style="gap: 2.4mm 8mm; margin-top: 2mm"><p>What did I promise this week?</p><p style="margin: 0">What did we decide about the budget?</p><p style="margin: 0">Who is waiting for me?</p><p style="margin: 0">What is still open with the client?</p></div></div>
+  <div class="grid two gap">
+    <div><h2>Answers come with proof</h2><p>Under each sentence is the moment it comes from. Play it, or open that meeting.</p></div>
+    <div><h2>Any spelling will do</h2><p>Type “zaroori”, and it also finds <span style="font-family: 'Noto Nastaliq Urdu'; font-size: 11pt">ضروری</span> and ज़रूरी.</p></div>
+  </div>
+  <p class="small quiet gap-s">If it is not in your meetings, Scribe says so. It does not guess.</p>
+</section>
+
+<section class="page" id="iphone" data-title="On your iPhone">
+  <h1>On your iPhone</h1>
+  <p class="lead">For meetings around a table. One touch, and it listens, even with the screen locked.</p>
+  <div class="grid three" style="gap: 9mm; padding: 0 5mm">
+    <div class="phone"><img src="images/i-record.jpg" alt="The Listen button"></div>
+    <div class="phone"><img src="images/i-meeting.jpg" alt="A summary on the iPhone"></div>
+    <div class="phone"><img src="images/i-today.jpg" alt="Today on the iPhone"></div>
+  </div>
+  <div class="grid two gap" style="gap: 5mm 9mm">
+    <div class="glass"><h2>Start with one touch</h2><p>Add Scribe’s <b>Listen</b> button to your Lock Screen, Control Centre or Action button. Keep <b>Live Activities</b> on for Scribe, or iOS stops the recording.</p></div>
+    <div class="glass"><h2>Pair it with your Mac</h2><p>On the Mac: <b>Settings, Intelligence, Pair iPhone…</b> Point your iPhone’s camera at the code, and tap <b>Pair</b>.</p></div>
+  </div>
+  <p class="gap">After that it is automatic. On the same Wi-Fi, with Scribe open on both, recordings go to your Mac and summaries come back to your iPhone.</p>
+  <p class="small quiet gap-s"><b>How to get it.</b> Scribe is not in the App Store. You put it on your iPhone and Watch from your Mac, with Apple’s free app Xcode. The steps are on <a href="https://github.com/BaselAbdul/Scribe#iphone-and-apple-watch"><u>the project’s page</u></a>. An iPhone cannot record the other side of a phone call, because Apple does not allow it.</p>
+</section>
+
+<section class="page" id="watch" data-title="On your wrist">
+  <h1>On your wrist</h1>
+  <p class="lead">Your Apple Watch listens by itself. Your iPhone can stay in your bag, or at home.</p>
+  <div class="grid" style="grid-template-columns: 50mm 50mm 1fr; gap: 9mm; align-items: center">
+    <div class="watch"><img src="images/w-ready.jpg" alt="The Listen button on the Watch"></div>
+    <div class="watch"><img src="images/w-length.jpg" alt="Choosing how long to listen"></div>
+    <div><h2>Touch Listen</h2><p>You feel one tap when it really hears something. Then lower your arm. It goes on.</p></div>
+  </div>
+  <div class="grid two gap" style="gap: 6mm 9mm">
+    <div><h2>Choose how long</h2><p>Until you stop it, or 15 minutes to 2 hours.</p></div>
+    <div><h2>Put it on your watch face</h2><p>Hold your watch face, choose Edit, and add Scribe’s <b>Listen</b>. Then it is one touch away.</p></div>
+    <div><h2>Or just say it</h2><p>“Listen with Scribe.” On an Apple Watch Ultra, you can use the Action button.</p></div>
+    <div><h2>Nothing is lost</h2><p>The sound stays on your Watch until your iPhone has it, even if the battery runs out.</p></div>
+  </div>
+  <div class="dark gap"><div class="tip"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg><div><h2>If you get a call</h2><p>The Watch has to stop listening, and Apple does not let it start again by itself while your arm is down. You get a notification. Tap it, and it goes on in the same recording.</p></div></div></div>
+</section>
+
+<section class="page" id="share" data-title="Share it">
+  <h1>Share it, when you want to</h1>
+  <p class="lead">Open a meeting and press <b>Share</b>. Until then, nothing leaves.</p>
+  <div class="grid" style="grid-template-columns: 88mm 1fr; gap: 9mm; align-items: center">
+    <img class="shot" src="images/share.jpg" alt="The Share window">
+    <div class="steps">
+      <div><h2>Tell everyone what was agreed</h2><p><b>Follow up</b> writes the message for you. Change what you like, then send it yourself.</p></div>
+      <div><h2>Ask Claude or ChatGPT</h2><p>Scribe opens the app with the words of this meeting in it. You press send.</p></div>
+      <div><h2>Bring the answer back</h2><p>Copy the whole answer and paste it here. Scribe keeps only what was really said.</p></div>
+      <div><h2>Save a file</h2><p>The words, the sound, or both.</p></div>
+    </div>
+  </div>
+  <div class="dark gap"><div class="tip"><svg viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg><div><h2>Scribe never sends anything for you</h2><p>No message, no email, no post. There is no setting for it, because it cannot. When you give a meeting to Claude or ChatGPT, their own privacy rules apply to it from then on.</p></div></div></div>
+</section>
+
+<section class="page" id="better" data-title="Get better results">
+  <h1>Six small things that<br>make a big difference</h1>
+  <div class="steps gap" style="gap: 5.4mm">
+    <div class="step"><div class="n">1</div><div><h2>Wear headphones on calls</h2><p>Then your microphone hears only you, and Scribe can tell you apart from the others.</p></div></div>
+    <div class="step"><div class="n">2</div><div><h2>Teach it your names</h2><p>In <span class="chip">Settings</span> then <span class="chip">Vocabulary</span>, add the people, companies and products that you talk about.</p></div></div>
+    <div class="step"><div class="n">3</div><div><h2>Turn on the second listen</h2><p>In <span class="chip">Settings</span> then <span class="chip">Intelligence</span>, download the models for improving, then turn on <b>Improve transcripts</b>. It listens again, and tells people apart.</p></div></div>
+    <div class="step"><div class="n">4</div><div><h2>Say who is who</h2><p>Name each speaker once. “Rishi will send it” is more use than “Speaker 2 will send it”.</p></div></div>
+    <div class="step"><div class="n">5</div><div><h2>Say the day</h2><p>“By Friday” becomes a date. “Soon” cannot. “Kal” can mean yesterday or tomorrow, so Scribe leaves that one to you.</p></div></div>
+    <div class="step"><div class="n">6</div><div><h2>Leave it plugged in</h2><p>Reading a meeting is hard work for a Mac. It waits for the charger when the battery is low.</p></div></div>
+  </div>
+  <div class="glass gap"><h2>How good is it?</h2><p>On test meetings with English, Urdu and Hindi mixed together, about 1 word in 10 is different from what was said. On clear English it is about 1 in 25. So <b>check names and numbers</b> before you rely on them.</p></div>
+</section>
+
+<section class="page" id="privacy" data-title="Private by design">
+  <h1>Who can see<br>my meetings?</h1>
+  <p class="lead">You. Here is everything that can ever leave your Mac, and when.</p>
+  <div class="glass"><table>
+    <tr><th>What</th><th>Where it goes</th><th>When</th></tr>
+    <tr><td style="width: 45mm"><b>The sound</b></td><td>Only between your own devices</td><td>After you pair your iPhone</td></tr>
+    <tr><td><b>The words</b></td><td>Claude or ChatGPT</td><td>When you share that meeting</td></tr>
+    <tr><td><b>A reminder</b></td><td>Apple’s Reminders</td><td>When you press Add</td></tr>
+    <tr><td><b>A file</b></td><td>Wherever you save it</td><td>When you save it</td></tr>
+    <tr><td><b>Anything else</b></td><td>Nowhere</td><td>Never</td></tr>
+    <tr><td><b>What comes in</b></td><td>The models, from Hugging Face and Ollama</td><td>When you press Download</td></tr>
+  </table></div>
+  <div class="grid two gap">
+    <div><h2>Where are my recordings?</h2><p>In <b>Documents, Scribe</b> on your Mac. They are ordinary files, and they are yours. If iCloud keeps your Documents, it keeps these too.</p></div>
+    <div><h2>How do I delete one?</h2><p>Choose <b>More</b>, then <b>Delete…</b> It is gone for good: the sound, the words, and everything Scribe found in it.</p></div>
+    <div><h2>Does it track me?</h2><p>No. No statistics, no advertising, no crash reports sent to anybody.</p></div>
+    <div><h2>Do others know?</h2><p>Only if you tell them. Please do. Page <span data-to="first"></span> has a sentence you can use.</p></div>
+  </div>
+</section>
+
+<section class="page" id="help" data-title="If something is not right">
+  <h1>If something is<br>not right</h1>
+  <div class="glass qa gap-s">
+    <div><h3>I cannot hear the other people in the recording.</h3><p>Allow <b>Screen &amp; System Audio Recording</b> in System Settings, Privacy &amp; Security. Then quit Scribe and open it again.</p></div>
+    <div><h3>There is no summary.</h3><p>Look at <b>Settings, Intelligence</b>. Usually Ollama is not open. Open it, and Scribe goes on by itself.</p></div>
+    <div><h3>It says “Waiting”.</h3><p>It reads one meeting at a time, and never while you are recording. If the battery is low, plug your Mac in.</p></div>
+    <div><h3>A name is always wrong.</h3><p>Add it in <b>Settings, Vocabulary</b>. For a meeting that you already have, choose <b>More</b>, then <b>Write It Down Again</b>. The old words are kept as a file.</p></div>
+    <div><h3>My iPhone’s recording is not on my Mac.</h3><p>Open Scribe on both, on the same Wi-Fi. On the iPhone, choose <b>Settings</b>, then <b>Send and Collect Now</b>.</p></div>
+    <div><h3>The iPhone or Watch app does not open any more.</h3><p>Apple lets an app that was installed from your own Mac run for 7 days. Connect the iPhone and install it again. Your recordings stay.</p></div>
+    <div><h3>My Mac switched off in the middle.</h3><p>Open Scribe again. It finds what was recorded and offers to put it back together.</p></div>
+  </div>
+  <p class="gap">Still stuck? Every detail is in the <a href="https://github.com/BaselAbdul/Scribe/blob/main/docs/REFERENCE.md"><b><u>full reference</u></b></a>, and you can ask at <a href="https://github.com/BaselAbdul/Scribe/issues"><b><u>github.com/BaselAbdul/Scribe</u></b></a>. Please do not put anything from a private meeting in a question. Everybody can read it.</p>
+</section>
+
+<section class="page" data-title="All on one page">
+  <p class="kicker">Print this one</p>
+  <h1>All on one page</h1>
+  <div class="grid two gap-s" style="gap: 6mm">
+    <div class="glass"><h2>Every meeting</h2><table class="small tight"><tr><td>1. Say that you are recording</td></tr><tr><td>2. Press <b>Record</b></td></tr><tr><td>3. Press <b>Stop</b></td></tr><tr><td>4. Read <b>In short</b></td></tr><tr><td>5. Tick off your promises</td></tr></table></div>
+    <div class="glass"><h2>Keys on your Mac</h2><table class="small tight">
+      <tr><td>Record</td><td style="text-align: right"><kbd>⌘ R</kbd></td></tr><tr><td>Stop</td><td style="text-align: right"><kbd>⌘ .</kbd></td></tr><tr><td>Mark a moment</td><td style="text-align: right"><kbd>⌘ D</kbd></td></tr><tr><td>Mark, from any app</td><td style="text-align: right"><kbd>⌥ ⌘ M</kbd></td></tr><tr><td>Mute my voice</td><td style="text-align: right"><kbd>⇧ ⌘ M</kbd></td></tr><tr><td>Find or ask</td><td style="text-align: right"><kbd>⌘ F</kbd></td></tr></table></div>
+  </div>
+  <div class="glass gap-s"><h2>Where is it?</h2><table class="small tight">
+    <tr><td style="width: 62mm">What is late, or due today</td><td><b>Today</b></td></tr>
+    <tr><td>What somebody promised me</td><td><b>Promises</b></td></tr>
+    <tr><td>Something that was said once</td><td><b>Ask</b></td></tr>
+    <tr><td>A message to everyone</td><td>Open the meeting, <b>Share, Follow up</b></td></tr>
+    <tr><td>A word that is wrong</td><td>Right-click the line, <b>Correct This Line…</b></td></tr>
+    <tr><td>A finding that is wrong</td><td>Its <b>⋯</b> menu, <b>This Is Wrong</b></td></tr>
+    <tr><td>My recordings, as files</td><td><b>Documents, Scribe</b></td></tr></table></div>
+  <div class="dark gap-s"><h2>And if you remember only one thing</h2><p>Press the little time under a finding, and hear it for yourself.</p></div>
+</section>
+
+<script>
+const pages = [...document.querySelectorAll('.page')]
+pages.forEach((page, i) => { if (!page.dataset.title) return; const f = document.createElement('div'); f.className = 'foot'; f.innerHTML = `<span>Scribe</span><span>${page.dataset.title}</span><span>${i + 1}</span>`; page.append(f) })
+document.querySelectorAll('[data-to]').forEach(s => { s.textContent = pages.indexOf(document.getElementById(s.dataset.to)) + 1 })
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Recording</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>ScribeComplication</string>
+	<key>CFBundlePackageType</key>
+	<string>XPC!</string>
+	<!-- The same words as in the entitlements, for ComplicationStore. -->
+	<key>ScribeAppGroup</key>
+	<string>group.$(SCRIBE_BUNDLE_ID).watch</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Basel AbdulMajid</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<!-- Has to move in step with the watch app and the phone app: watchOS
+	     validates the whole nested set on install, and a mismatch is refused on
+	     the phone where this script cannot see it. -->
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+
+	<!-- What makes this a WidgetKit extension rather than any other kind. There
+	     is no NSExtensionPrincipalClass: a SwiftUI WidgetBundle marked @main is
+	     the entry point, and supplying a principal class as well makes the
+	     extension fail to load at runtime with nothing useful in the log. -->
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.widgetkit-extension</string>
+	</dict>
+</dict>
+</plist>

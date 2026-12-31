@@ -1,0 +1,24 @@
+name: Something does not work
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Everybody can read this.** Please do not include a real recording, transcript, name or screenshot from a meeting."
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: What you did, what you expected, and what you got. }
+    validations: { required: true }
+  - type: dropdown
+    id: device
+    attributes: { label: Where?, options: [Mac, iPhone, Apple Watch] }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Versions, description: "Scribe (menu Scribe, About Scribe) and the system, for example: Scribe 1.0.0, macOS 27.3" }
+    validations: { required: true }
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Privacy
+      options: [{ label: There is nothing private in this report, required: true }]

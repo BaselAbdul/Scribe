@@ -1,0 +1,55 @@
+.build/
+build/
+Spikes/*/build/
+
+# Xcode projects are generated noise everywhere in this repo except one place.
+# The macOS app is assembled by Scripts/bundle.sh precisely so that no
+# .xcodeproj is needed, and the spikes build with swiftc directly.
+#
+# iOS/Scribe-iOS.xcodeproj is the exception, and not by choice: this
+# toolchain's PackageDescription has no .iOSApplication product type, so
+# SwiftPM cannot emit an iOS .app at all. That project is the only way to build
+# one, which makes it source rather than a build artifact.
+#
+# Ignoring the *contents* rather than the directory is what makes the exception
+# expressible: git will not descend into an excluded directory, so a negation
+# inside one never matches. Everything Xcode regenerates -- xcuserdata,
+# project.xcworkspace -- stays ignored by the first line.
+**/*.xcodeproj/*
+!/iOS/Scribe-iOS.xcodeproj/project.pbxproj
+!/iOS/Scribe-iOS.xcodeproj/xcshareddata/
+DerivedData/
+.DS_Store
+
+# Never commit key material. make-cert.sh generates the key in a scratch
+# directory outside the repo and destroys it after importing into the keychain,
+# so nothing here should ever match — these patterns are a backstop, not the
+# mechanism, and are deliberately broad.
+Scripts/.cert/
+.cert/
+*.pem
+*.p12
+*.pfx
+*.key
+*.cer
+*.crt
+*.keystore
+*.keychain
+*.keychain-db
+Scribe.app/
+
+# Compiled spike binaries and generated spike audio — reproducible, not source.
+Spikes/*/bin/
+Spikes/*/audio/
+Spikes/S3-ProcessTap/build/
+
+# Debugging evidence copied out of ~/Documents/Scribe while investigating a real
+# meeting: the user's own audio and excerpts of it. Useful to keep on disk across
+# a resumed session, and never something to commit.
+.debug-evidence/
+Spikes/S5-ScreenText/logs-*.txt
+
+# Whose Apple team signs the iPhone app on this Mac. See Scripts/ios-install.sh.
+Scripts/signing.local
+# Words that must never be published. See Scripts/publish.sh.
+Scripts/private-words.local

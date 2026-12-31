@@ -1,0 +1,24 @@
+{
+  "originHash" : "6de381a517b339d26b938a61ad888ba13aec67097a96fe6b4d2b3728288f87f6",
+  "pins" : [
+    {
+      "identity" : "fluidaudio",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/FluidInference/FluidAudio.git",
+      "state" : {
+        "revision" : "7e73ea3099706a21cf06e478c4440d1e9cdd0830",
+        "version" : "0.18.8"
+      }
+    },
+    {
+      "identity" : "indicspeech",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/harikanthl/IndicSpeech.git",
+      "state" : {
+        "revision" : "fc744e42d6baa6e59f8d4b14b2e999aabd07be1c",
+        "version" : "1.0.1"
+      }
+    }
+  ],
+  "version" : 3
+}

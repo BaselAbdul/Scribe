@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The same group as the watch app, and this is the only reason the group
+	     exists: the complication runs in a separate process and this container is
+	     the one thing the two share. Without it the complication can still be
+	     installed and will still render — showing an idle recorder for ever,
+	     which is precisely the kind of confident wrong answer this app must not
+	     give. ComplicationStore.read returning nil is what that failure looks
+	     like, and the views draw it as "open Scribe" rather than "not
+	     recording". -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.$(SCRIBE_BUNDLE_ID).watch</string>
+	</array>
+</dict>
+</plist>

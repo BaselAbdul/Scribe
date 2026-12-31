@@ -1,0 +1,47 @@
+Installing Scribe
+=================
+
+
+1.  Drag the Scribe icon onto the Applications folder in this window.
+
+2.  Open your Applications folder and double-click Scribe. Your Mac says
+    that it could not check it. Press "Done".
+
+3.  Open System Settings, then Privacy & Security, and scroll down until
+    you see Scribe. Press "Open Anyway", and confirm.
+
+    You only do this once. After that, open Scribe however you like.
+
+You can then eject this disk image and delete the file you downloaded.
+
+
+Why the extra step
+------------------
+
+Apple runs a paid service that inspects an app and stamps it as checked.
+Macs show a warning for any app without that stamp, and Scribe does not
+have one. The warning is about the missing stamp, not about anything the
+app has done. All of its code is public, so anybody can look:
+
+    https://github.com/BaselAbdul/Scribe
+
+
+The first time you record
+-------------------------
+
+Your Mac will ask two things:
+
+  - whether Scribe may use your microphone, so it can hear you
+  - whether Scribe may record audio from other apps, so it can hear the
+    other people in a call
+
+Say yes to both, or Scribe has nothing to listen to. You can change your
+mind later in System Settings, under Privacy & Security.
+
+Always tell people that you are recording. In many places the law says
+that everybody has to agree first.
+
+Your recordings and transcripts stay on your own devices.
+
+
+Scribe is free. (c) 2026 Basel AbdulMajid. MIT licence.

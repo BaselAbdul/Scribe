@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Scribe</string>
+	<key>CFBundleDisplayName</key>
+	<string>Scribe</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.scribe.app</string>
+	<key>CFBundleExecutable</key>
+	<string>Scribe</string>
+
+	<!-- Contents/Resources/Scribe.icns, copied in by Scripts/bundle.sh. There is
+	     deliberately no CFBundleIconName: that key names an asset-catalog entry,
+	     and this bundle is hand-assembled with a loose .icns and no Assets.car,
+	     so pointing at one would be a reference that resolves to nothing. -->
+	<key>CFBundleIconFile</key>
+	<string>Scribe</string>
+
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Basel AbdulMajid. Free under the MIT licence.</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+
+	<!-- Deployment target >= 14.4 keeps Core Audio process taps in the
+	     correct TCC category (kTCCServiceAudioCapture). -->
+	<key>LSMinimumSystemVersion</key>
+	<string>14.4</string>
+
+	<!-- Normal windowed app; the menu bar item is additive, not a replacement. -->
+	<key>LSUIElement</key>
+	<false/>
+
+	<!-- Microphone: kTCCServiceMicrophone. Omitting this key does not merely
+	     suppress the prompt, it crashes the process on first access. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Scribe records your microphone so you can capture meetings and conversations. Audio stays on this Mac.</string>
+
+	<!-- System audio: kTCCServiceAudioCapture. A separate category from the
+	     microphone; it appears under Privacy &amp; Security > Screen &amp; System
+	     Audio Recording. Required for Core Audio process taps. -->
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Scribe records audio played by other apps so meetings capture remote participants as well as you. Audio stays on this Mac.</string>
+
+	<!-- Calendar: kTCCServiceCalendar, read-only. Used to name a recording
+	     after the meeting it falls inside, so 48 recordings are not all
+	     called "Recording Sep 9". Read only; Scribe never writes events. -->
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Scribe adds a reminder when you ask it to, for something you promised in a meeting. It reads no other reminders.</string>
+
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Scribe takes recordings from your own iPhone over your Wi-Fi, encrypted, and sends back what it found in them.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_scribe-link._tcp</string>
+	</array>
+
+	<key>NSCalendarsUsageDescription</key>
+	<string>Scribe reads your calendar so it can name a recording after the meeting it belongs to, instead of the date and time. Events are read on this Mac and never uploaded or changed.</string>
+
+	<!-- Speech: used by the on-device transcription engine (Phase 4). -->
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Scribe transcribes your recordings entirely on this Mac using Apple's offline speech models. Nothing is uploaded.</string>
+</dict>
+</plist>

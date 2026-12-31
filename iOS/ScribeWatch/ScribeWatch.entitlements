@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The complication runs in its own process with its own sandbox, so the
+	     only way it can read the recording state the watch app received is a
+	     container they both have access to. This is that container, and it is the
+	     one capability this project asks for beyond plain code signing. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.$(SCRIBE_BUNDLE_ID).watch</string>
+	</array>
+</dict>
+</plist>

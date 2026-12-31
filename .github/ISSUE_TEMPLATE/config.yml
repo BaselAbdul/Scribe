@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/BaselAbdul/Scribe/security/advisories/new
+    about: Please report it privately.
+  - name: How do I use it?
+    url: https://github.com/BaselAbdul/Scribe/blob/main/docs/Scribe_User_Guide.pdf
+    about: The guide, with pictures.

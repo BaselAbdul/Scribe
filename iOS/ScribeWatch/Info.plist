@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Written out rather than generated, for the same reason as
+	     ScribeMobile/Info.plist: the two keys that make this a watch app at all
+	     are WKApplication and WKCompanionAppBundleIdentifier, and getting either
+	     wrong produces an install that fails on the device with a message about
+	     neither. They are easier to review as a file than as build settings. -->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Scribe</string>
+	<key>CFBundleDisplayName</key>
+	<string>Scribe</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<!-- The same words as in the entitlements, for ComplicationStore. -->
+	<key>ScribeAppGroup</key>
+	<string>group.$(SCRIBE_BUNDLE_ID).watch</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Basel AbdulMajid</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<!-- Driven by CURRENT_PROJECT_VERSION, and it has to move in step with the
+	     phone app's: watchOS refuses to install a watch app whose version does
+	     not match the containing iOS app, so Scripts/ios-install.sh passes one
+	     build number to both targets. -->
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+
+	<!-- The same alternatives the phone app registers, for the same mishearing.
+	     A request spoken to the watch is resolved against the names of apps on
+	     the watch before it is relayed, and this app is called "Scribe" too — so
+	     leaving them off here would mean fixing the far end of the relay and not
+	     the near one. Cheap insurance: the watch app has no intents of its own,
+	     so the only thing these can do is help the name resolve. -->
+	<key>CFBundleSpokenName</key>
+	<string>Scribe</string>
+	<!-- Three, because three is the hard limit: installd refuses the bundle
+	     outright with "has 6 INAlternativeAppNames in its Info.plist, maximum of
+	     3 allowed". Found by trying six.
+
+	     So these are spent on mishearings rather than on alternate namings. The
+	     real name still matches through CFBundleDisplayName, and a user who says
+	     "Scribe" is already served; what needs covering is Siri hearing something
+	     else. All three are the same class of error -- an unstressed syllable
+	     heard in front of, or a plural heard on the end of, a short uncommon word
+	     -- and "Subscribe" is the one actually observed on the device. -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Subscribe</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Describe</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Scribes</string>
+		</dict>
+	</array>
+
+	<!-- The two keys that matter. WKApplication marks this as a single-target
+	     watchOS app rather than the old app-plus-extension pair, and the
+	     companion identifier is what pairs it to the phone app — WatchConnectivity
+	     will not connect the two without it, and the symptom is a session that
+	     activates and reports isCompanionAppInstalled false forever. -->
+	<key>WKApplication</key>
+	<true/>
+	<key>WKCompanionAppBundleIdentifier</key>
+	<string>$(SCRIBE_BUNDLE_ID)</string>
+
+	<!-- Recording goes on with the wrist down and the screen off, which is how a watch
+	     spends a meeting. It has to be started with the app open. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Scribe records with your watch when you press Listen. The recording goes only to your own iPhone.</string>
+
+	<!-- So that one touch on the watch face opens the app and starts it. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.scribe.mobile.watchkitapp.listen</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>scribe-watch</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

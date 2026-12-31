@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Written out rather than generated from build settings, for the same
+	     reason Resources/Info.plist is on the Mac: the usage strings and the
+	     background modes are the parts of this app most likely to be wrong in
+	     a way that only shows up as a crash on a real device, and they are
+	     easier to review as a file than as a list of build settings. -->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Scribe</string>
+	<key>CFBundleDisplayName</key>
+	<string>Scribe</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Basel AbdulMajid</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<!-- Driven by CURRENT_PROJECT_VERSION rather than written out, because
+	     Scripts/ios-install.sh has to bump it on every reinstall: iOS keeps the
+	     old bundle when the version has not moved, so a re-signed build would
+	     install over itself and still launch the expired copy. Passing it as a
+	     build setting keeps that churn out of this file and out of git. -->
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+
+	<!-- Names Siri will accept as meaning this app.
+	     "Subscribe" is first because it is not a guess: asked on an Apple Watch
+	     to "start recording with Scribe", Siri transcribed it as "Subscribe" and
+	     then reported that it had no app for that. One syllable of leading /sub/
+	     is all it takes, and "subscribe" is thousands of times more common in a
+	     language model than "scribe", so the mishearing is the expected result
+	     rather than bad luck. Registering it means the mishearing resolves to
+	     this app instead of to nothing.
+
+	     This also widens the App Shortcut phrases, which Apple requires to
+	     contain the app-name token -- so every phrase gains every alternative
+	     rather than each needing its own variant.
+
+	     CFBundleSpokenName below is the other half: it tells Siri how the name
+	     is *said*, so "scribe" is matched as a word rather than spelled out or
+	     stressed as though it were an abbreviation. -->
+	<key>CFBundleSpokenName</key>
+	<string>Scribe</string>
+	<!-- Three, because three is the hard limit: installd refuses the bundle
+	     outright with "has 6 INAlternativeAppNames in its Info.plist, maximum of
+	     3 allowed". Found by trying six.
+
+	     So these are spent on mishearings rather than on alternate namings. The
+	     real name still matches through CFBundleDisplayName, and a user who says
+	     "Scribe" is already served; what needs covering is Siri hearing something
+	     else. All three are the same class of error -- an unstressed syllable
+	     heard in front of, or a plural heard on the end of, a short uncommon word
+	     -- and "Subscribe" is the one actually observed on the device. -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Subscribe</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Describe</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Scribes</string>
+		</dict>
+	</array>
+
+	<!-- Both grants are requested by name. iOS kills the process outright, with
+	     no prompt and no log line worth reading, if a usage string is missing
+	     at the moment the API is first touched. -->
+	<key>NSCalendarsUsageDescription</key>
+	<string>Scribe reads your calendar so it can name a recording after the meeting it belongs to, instead of the date and time. Events are read on this device and never uploaded or changed.</string>
+	<!-- The recording, on the Lock Screen for as long as it lasts. Without it iOS stops
+	     one that was begun from there. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Scribe sends your recordings to your own Mac over your Wi-Fi, encrypted, and brings back what it found in them.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_scribe-link._tcp</string>
+	</array>
+
+	<!-- scribe-link is the code on the Mac's screen, read by the Camera. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.scribe.mobile.link</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>scribe-link</string>
+				<string>scribe</string>
+			</array>
+		</dict>
+	</array>
+
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Scribe records meetings through the microphone. Audio stays on this device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Scribe transcribes your recordings on this device so you can read and search them. Speech is not sent to Apple for transcription.</string>
+
+	<!-- The only background mode claimed, and the only one that can be
+	     justified: capture has to keep running when the screen locks, which is
+	     the normal state of a phone on a table during a meeting. Notably NOT
+	     `processing` -- whisper cannot run in the background on iOS at all,
+	     because Metal is refused there, so claiming it would be asking for an
+	     entitlement to do something impossible. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+
+	<!-- Recordings are the user's, and there is no iCloud account signed in on
+	     this build to sync them with. These two together make the sessions
+	     folder visible in Files and over USB, so a recording can be got off the
+	     phone without the app having to implement a transfer mechanism.
+	     LSSupportsOpeningDocumentsInPlace matters as much as the first: without
+	     it Files shows copies, and edits made there silently do not stick. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>AccentColor</string>
+	</dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+</dict>
+</plist>

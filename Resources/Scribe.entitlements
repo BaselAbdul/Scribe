@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- App Sandbox is deliberately OFF. Core Audio process tap behaviour under
+	     the sandbox is fragile, and there is no Mac App Store target. -->
+	<key>com.apple.security.app-sandbox</key>
+	<false/>
+
+	<!-- Signed WITHOUT hardened runtime (see Scripts/bundle.sh). Hardened
+	     runtime gates microphone access on this entitlement; if the runtime
+	     flag is set and the entitlement is missing, macOS denies at the kernel
+	     level with no prompt and no System Settings entry. The entitlement is
+	     declared here so enabling the runtime later is a one-line change. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+</dict>
+</plist>

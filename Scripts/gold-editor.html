@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correct the clips</title>
+<style>
+  :root { color-scheme: light dark; --line: color-mix(in srgb, CanvasText 16%, Canvas); --soft: color-mix(in srgb, CanvasText 5%, Canvas);
+          --dim: color-mix(in srgb, CanvasText 62%, Canvas); --go: #0a7d4f; }
+  @media (prefers-color-scheme: dark) { :root { --go: #4cc38a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, system-ui, sans-serif; display: grid; grid-template-columns: 210px 1fr; min-height: 100vh; }
+  nav { border-right: 1px solid var(--line); padding: 16px 10px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+  nav p { margin: 0 8px 12px; color: var(--dim); font-size: 13px; }
+  nav button { display: flex; justify-content: space-between; width: 100%; border: 0; background: none; padding: 6px 8px; border-radius: 6px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  nav button[aria-current=true] { background: var(--soft); font-weight: 600; }
+  nav .tick { color: var(--go); }
+  main { padding: 24px 32px 80px; max-width: 900px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .hint { color: var(--dim); margin: 0 0 16px; max-width: 68ch; }
+  .bar { position: sticky; top: 0; background: Canvas; padding: 10px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); z-index: 1; }
+  audio { height: 36px; flex: 1 1 260px; }
+  .row { display: grid; grid-template-columns: 34px 128px 1fr 52px 30px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .row.playing { background: var(--soft); }
+  .row button, .bar button, .bar select, .row select, .add { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: Canvas; color: inherit; cursor: pointer; }
+  .row button { padding: 5px 0; }
+  textarea { font: 16px/1.6 -apple-system, system-ui, sans-serif; width: 100%; resize: none; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; background: Canvas; color: inherit; }
+  textarea.urdu { font-family: "Noto Nastaliq Urdu", "Geeza Pro", serif; line-height: 2.3; }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+  .add { margin-top: 12px; }
+  .finish { display: flex; gap: 12px; align-items: center; margin-top: 24px; flex-wrap: wrap; }
+  .finish button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--go); background: none; color: var(--go); cursor: pointer; }
+  #saved { color: var(--dim); font-size: 13px; }
+  #saved.bad { color: #c22; font-weight: 600; }
+</style>
+<nav><p id="count"></p><div id="list"></div></nav>
+<main>
+  <h1 id="title"></h1>
+  <p class="hint">The words below are Scribe's guess and are often wrong or missing. Play each line and fix them to match exactly what was said, including repeats and half-finished sentences.
+    Write Urdu and Hindi in whichever letters are quickest: Urdu, Hindi or Roman. Pick who is speaking. If two people share a line, click where the second one starts and press Split. If nothing was said, delete the line. If a line is missing, add it.</p>
+  <div class="bar">
+    <audio id="audio" controls preload="auto"></audio>
+    <label>Listen to <select id="track"></select></label>
+    <label>Speed <select id="speed"><option value="0.75">Slow</option><option value="1" selected>Normal</option><option value="1.5">Fast</option></select></label>
+    <span id="saved" role="status"></span>
+  </div>
+  <div id="rows"></div>
+  <button class="add" id="add">Add a line at the current moment</button>
+  <div class="finish"><button id="done"></button><span class="hint" style="margin:0">Space plays when you are not typing. ⌘↩ replays the line you are in.</span></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), audio = $("audio");
+const people = ["", "Me", "Person 1", "Person 2", "Person 3", "Person 4", "Person 5", "Someone"];
+const labels = { english: "Mostly English", hindustani: "Mostly Urdu or Hindi", mixed: "Mixed", leak: "Call heard through the mic" };
+let clips = [], original = {}, at = 0, stopAt = null, timer, saving = Promise.resolve();
+
+function save() {
+  $("saved").className = ""; $("saved").textContent = "Saving…";
+  clearTimeout(timer);
+  timer = setTimeout(() => { saving = saving.then(push); }, 400);
+}
+async function push() {
+  try {
+    const r = await fetch("/gold.json", { method: "POST", body: JSON.stringify(clips) });
+    if (!r.ok) throw 0;
+    $("saved").textContent = "Saved";
+  } catch {
+    $("saved").className = "bad";
+    $("saved").textContent = "Not saved. Is the Terminal window with the editor still open?";
+    timer = setTimeout(() => { saving = saving.then(push); }, 4000);
+  }
+}
+addEventListener("beforeunload", e => { if ($("saved").textContent !== "Saved" && $("saved").textContent) e.preventDefault(); });
+
+// Setting the speakers and leaving every word as it came is the easy mistake here,
+// and it would make today's transcript look perfect.
+const words = turns => turns.map(t => t.text).join(" ").replace(/\s+/g, " ").trim();
+const untouched = c => original[c.clip] && words(c.turns) === words(original[c.clip]);
+
+const isUrdu = t => /[\u0600-\u06FF]/.test(t);
+function fit(box) { box.classList.toggle("urdu", isUrdu(box.value)); box.style.height = "auto"; box.style.height = box.scrollHeight + 2 + "px"; }
+function play(turn) { audio.currentTime = Math.max(0, turn.start - 0.25); stopAt = turn.end + 0.35; audio.play(); }
+audio.addEventListener("timeupdate", () => {
+  if (stopAt !== null && audio.currentTime >= stopAt) { audio.pause(); stopAt = null; }
+  clips[at]?.turns.forEach((t, i) => $("rows").children[i]?.classList.toggle("playing", !audio.paused && t.start <= audio.currentTime && audio.currentTime <= t.end));
+});
+audio.addEventListener("seeking", () => { if (stopAt !== null && audio.currentTime > stopAt) stopAt = null; });
+
+function list() {
+  const n = clips.filter(c => c.done).length;
+  $("count").textContent = `${n} of ${clips.length} clips finished`;
+  $("list").replaceChildren(...clips.map((c, i) => {
+    const b = document.createElement("button"), tick = document.createElement("span");
+    b.textContent = `Clip ${+c.clip}`; tick.className = "tick"; tick.textContent = !c.done ? "" : untouched(c) ? "words unchanged" : "✓ done";
+    b.append(tick); b.setAttribute("aria-current", i === at); b.onclick = () => open(i); return b;
+  }));
+  $("done").textContent = clips[at].done ? "Finished ✓ (click to reopen)" : "This clip is finished, next one";
+}
+function rows() {
+  const c = clips[at];
+  $("rows").replaceChildren(...c.turns.map(t => {
+    const row = document.createElement("div"); row.className = "row";
+    const go = document.createElement("button"); go.textContent = "▶"; go.setAttribute("aria-label", "Play this line"); go.onclick = () => play(t);
+    const who = document.createElement("select"); who.setAttribute("aria-label", "Who is speaking");
+    people.forEach(p => who.add(new Option(p || "Who?", p))); who.value = t.speaker; who.onchange = () => { t.speaker = who.value; save(); };
+    const text = document.createElement("textarea"); text.rows = 1; text.dir = "auto"; text.value = t.text; text.spellcheck = false; text.setAttribute("aria-label", "What was said");
+    text.oninput = () => { t.text = text.value; fit(text); save(); };
+    text.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (e.metaKey) play(t); else row.nextElementSibling?.querySelector("textarea").focus(); } };
+    const x = document.createElement("button"); x.textContent = "✕"; x.setAttribute("aria-label", "Delete this line"); x.onclick = () => { c.turns.splice(c.turns.indexOf(t), 1); save(); rows(); };
+    const cut = document.createElement("button"); cut.textContent = "Split"; cut.title = "Two people in one line? Click in the text where the second one starts, then press Split.";
+    cut.onmousedown = e => e.preventDefault();  // keeps the cursor where it is
+    cut.onclick = () => {
+      const p = text.selectionStart, a = text.value.slice(0, p).trim(), b = text.value.slice(p).trim();
+      if (!a || !b) { text.focus(); return; }
+      const middle = t.start + (t.end - t.start) * a.length / (a.length + b.length);
+      const second = { start: middle, end: t.end, speaker: "", text: b };
+      t.end = middle; t.text = a; c.turns.splice(c.turns.indexOf(t) + 1, 0, second); save(); rows();
+      $("rows").children[c.turns.indexOf(second)].querySelector("select").focus();
+    };
+    row.append(go, who, text, cut, x); return row;
+  }));
+  document.querySelectorAll("textarea").forEach(fit);
+}
+function load(track) { audio.src = `/audio/${clips[at].clip}-${track}.wav`; audio.playbackRate = audio.defaultPlaybackRate = +$("speed").value; }
+function open(i) {
+  at = i; stopAt = null; const c = clips[i];
+  $("title").textContent = `Clip ${+c.clip}: ${labels[c.stratum]}`;
+  $("track").replaceChildren(new Option("Everyone", "mixed"), new Option("My microphone", "microphone"), new Option("The call", "systemAudio"));
+  load("mixed"); list(); rows(); scrollTo(0, 0);
+}
+$("track").onchange = () => { const t = audio.currentTime; load($("track").value); audio.onloadedmetadata = () => { audio.currentTime = t; audio.onloadedmetadata = null; }; };
+audio.addEventListener("error", () => { if ($("track").value !== "mixed") { $("track").value = "mixed"; load("mixed"); } });
+$("speed").onchange = () => { audio.playbackRate = audio.defaultPlaybackRate = +$("speed").value; };
+$("add").onclick = () => {
+  const start = Math.min(audio.currentTime, 44), turn = { start, end: Math.min(45, start + 2), speaker: "", text: "" };
+  clips[at].turns.push(turn); clips[at].turns.sort((a, b) => a.start - b.start); save(); rows();
+  $("rows").children[clips[at].turns.indexOf(turn)].querySelector("textarea").focus();
+};
+$("done").onclick = () => {
+  const c = clips[at];
+  if (c.done) { c.done = false; save(); return list(); }
+  if (c.turns.some(t => t.text.trim() && !t.speaker) && !confirm("Some lines have no speaker. Finish anyway?")) return;
+  if (untouched(c) && !confirm("Every word in this clip is still exactly what Scribe wrote.\n\nDid you listen to all of it and find nothing wrong and nothing missing?")) return;
+  c.done = true; save();
+  const next = clips.findIndex((x, i) => i > at && !x.done), any = clips.findIndex(x => !x.done);
+  if (any < 0) { list(); alert("All clips are finished. Thank you! You can close this page."); } else open(next < 0 ? any : next);
+};
+addEventListener("keydown", e => {
+  if (e.code === "Space" && !/TEXTAREA|SELECT|BUTTON|AUDIO/.test(document.activeElement.tagName)) { e.preventDefault(); stopAt = null; audio.paused ? audio.play() : audio.pause(); }
+});
+Promise.all([fetch("/gold.json"), fetch("/original.json")].map(p => p.then(r => r.json()))).then(([c, o]) => { clips = c; original = o; const first = c.findIndex(x => !x.done); open(first < 0 ? 0 : first); });
+</script>
+</html>
