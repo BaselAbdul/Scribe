@@ -6,6 +6,8 @@
   nothing until the old seven days were over. The automatic job runs twice a week, so that one
   missed day does no harm. If you installed it before, run
   `Scripts/ios-install.sh --install-weekly-job` once more. The Mac app is not affected.
+- A meeting can be deleted at the very moment something about it is being saved. Before, the
+  delete could fail once in a long while.
 
 ## 1.0.0, 31 December 2026
 

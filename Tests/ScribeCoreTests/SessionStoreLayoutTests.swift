@@ -19,6 +19,38 @@ struct SessionStoreLayoutTests {
         return (SessionStore(root: root), root)
     }
 
+    /// Something about a meeting may be saved at the very moment it is deleted. The meeting
+    /// has to go all the same: it is private, and somebody asked for that.
+    @Test("A meeting can be deleted while its last file is being written")
+    func deletedDuringAWrite() throws {
+        let (store, root) = makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        for _ in 0..<12 {
+            let id = UUID()
+            try store.createDirectory(for: id)
+            let folder = store.directory(for: id)
+            for n in 0..<40 { try Data("x".utf8).write(to: folder.appendingPathComponent("before-\(n)")) }
+            let started = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
+            Thread.detachNewThread {
+                started.signal()
+                let end = Date().addingTimeInterval(0.03)
+                var n = 0
+                while Date() < end { n += 1; try? Data("x".utf8).write(to: folder.appendingPathComponent("late-\(n)")) }
+                finished.signal()
+            }
+            _ = started.wait(timeout: .now() + 1)
+            try store.delete(id: id)
+            _ = finished.wait(timeout: .now() + 1)
+            #expect(!FileManager.default.fileExists(atPath: folder.path))
+        }
+    }
+
+    @Test("Deleting a meeting that is not there still says so")
+    func deletingNothing() {
+        let (store, _) = makeStore()
+        #expect(throws: (any Error).self) { try store.delete(id: UUID()) }
+    }
+
     @Test func aSessionIsADirectoryOfItsUUIDHoldingSessionJSONAndItsTracks() throws {
         let (store, root) = makeStore()
         defer { try? FileManager.default.removeItem(at: root) }

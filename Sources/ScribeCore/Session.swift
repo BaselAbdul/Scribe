@@ -623,7 +623,17 @@ public struct SessionStore: Sendable {
     }
 
     public func delete(id: UUID) throws {
-        try FileManager.default.removeItem(at: directory(for: id))
+        let folder = directory(for: id)
+        // A file that is saved between emptying the folder and removing it makes the removal
+        // fail, and a meeting that somebody deleted would still be there. Whoever is writing
+        // has been told to stop, so a moment later there is nothing in the way.
+        for _ in 0..<10 {
+            do { return try FileManager.default.removeItem(at: folder) } catch {
+                guard FileManager.default.fileExists(atPath: folder.path) else { throw error }
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+        }
+        try FileManager.default.removeItem(at: folder)
     }
 
     /// Bytes on disk for a session, for display in the session list.
