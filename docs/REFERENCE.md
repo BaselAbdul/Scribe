@@ -284,17 +284,27 @@ trusted once by hand:
 
 That is one time per certificate, not per install.
 
-### The weekly refresh
+### Renewing it
+
+Run `Scripts/ios-install.sh` again before the seven days are over, on any day after the one
+it was installed on, and they start anew. Your recordings stay. Or let your Mac do it:
 
 ```
 Scripts/ios-install.sh --install-weekly-job
 ```
 
-This schedules the re-sign for Wednesdays at 10:00 through `launchd`. A
-calendar entry rather than a seven-day interval, because an interval drifts
-across reboots while a missed calendar entry runs once on wake — and with a
-seven-day profile, a fixed weekday with a day of slack either side is the shape
-that fits.
+This schedules it for Sundays and Wednesdays at 10:00 through `launchd`. Twice,
+because a permission lasts exactly seven days, and once a week would leave nothing
+for a day on which the phone is somewhere else. A run that was missed while the Mac
+was asleep happens when it wakes. If you installed the job in 2026, run
+the command again: the old one ran on Wednesdays only and could leave the app without
+a permission.
+
+Now and then Apple renews the Watch's permission without the shared group that its watch
+face reads from. The script says so and carries on: the iPhone and Watch apps work, and the
+watch face says "open Scribe" instead of showing whether Scribe is recording. To mend it,
+open `iOS/Scribe-iOS.xcodeproj` in Xcode, choose the target **ScribeWatch**, then **Signing &
+Capabilities**, tick the group under **App Groups**, and run the script again.
 
 The job needs the phone reachable at that moment: cable, or Wi-Fi with "Connect
 via network" enabled for it in Xcode's Devices window. If it fails it posts a
@@ -1453,8 +1463,8 @@ iPhone by importing it, on request.
 
 **The iPhone and Watch apps stop working after seven days.** A free Apple ID's
 provisioning profile expires after seven days, and the app gives no warning
-before it does. Re-running the install script refreshes it; the weekly job
-automates that. A paid membership would make this a year. Scribe stays free.
+before it does. Re-running the install script renews it, and the automatic job
+does that twice a week. A paid membership would make this a year. Scribe stays free.
 
 **iOS will not let Scribe start recording from the background.** Verified on
 device. This is why Watch Standby exists, why Siri's start intent brings the app
@@ -1489,7 +1499,7 @@ nothing was denied out loud.
 
 **"Unable to Verify App" on the iPhone or Watch.** The seven-day profile has
 expired. Connect the phone, unlock it, and run `Scripts/ios-install.sh` from the
-Mac. If this keeps happening, install the weekly job. If only the *watch* app is
+Mac. If this keeps happening, install the automatic job. If only the *watch* app is
 affected, put the watch on its charger near the Mac and run the script again —
 the phone app is already fine and does not need it.
 
@@ -1598,8 +1608,8 @@ without needing a new build.
 
 ## Maintenance
 
-**Weekly, automated.** The iPhone and Watch re-signing job runs Wednesdays at
-10:00 if you installed it. It needs the phone reachable at that moment, and it
+**Twice a week, automated.** The job that renews the iPhone and Watch apps runs on
+Sundays and Wednesdays at 10:00 if you installed it. It needs the phone reachable at that moment, and it
 notifies you when it fails rather than failing quietly.
 
 **Automatic, ongoing.** Always Listening deletes its own recordings after the

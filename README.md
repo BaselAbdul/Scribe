@@ -102,8 +102,9 @@ Scribe is not in the App Store. You put it on your own iPhone from your Mac:
    ```
 3. On the Mac, open **Settings → Intelligence → Pair iPhone…** and point your iPhone at the code.
 
-With a free Apple ID the app has to be renewed every 7 days. That is Apple's rule.
-`Scripts/ios-install.sh --install-weekly-job` does it for you. You need iOS 26 and watchOS 26.
+With a free Apple ID the app works for 7 days and then has to be renewed. That is Apple's rule.
+`Scripts/ios-install.sh --install-weekly-job` lets your Mac do it, twice a week, while your iPhone
+is near. You need iOS 26 and watchOS 26.
 
 ## How well does it work?
 

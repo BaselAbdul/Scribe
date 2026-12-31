@@ -13,8 +13,9 @@
 #   1. Resolves the toolchain the same way Scripts/build-ios.sh does, and for
 #      the same reason: iOS needs Xcode-beta's SDK, and macOS must stay on
 #      whatever xcode-select points at. Neither is disturbed here.
-#   2. Deletes any *expired* profile for this app, and only for this app.
-#   3. Rebuilds with -allowProvisioningUpdates, which mints a fresh profile.
+#   2. Sets aside this app's profiles, unless they were made today, and only this app's.
+#   3. Rebuilds with -allowProvisioningUpdates, which mints fresh ones. If that fails, the
+#      old ones are put back.
 #   4. Installs over the existing app and launches it.
 #
 # The watch app needs no extra step here and that is the point: it is a
@@ -22,12 +23,9 @@
 # build signs both and one install carries both. What it does need is checking,
 # because its way of failing is to be absent -- see the watch app section below.
 #
-# Step 2 looks redundant next to step 3 and is not. Renewal was verified
-# empirically by removing the profile and rebuilding, which completed with no
-# GUI prompt; "expired but still on disk" is a different state that is harder to
-# stage deliberately. Removing the stale file first collapses the two into the
-# one path that is known to work, at the cost of a profile fetch that would
-# probably have happened anyway.
+# Step 2 is what makes this a renewal. Xcode asks Apple for a new profile only when it has
+# none that is still valid, so for a long time a run before the last day changed nothing: the
+# app was installed again and still stopped working on the same evening.
 #
 # The version bump in step 3 is not cosmetic either. iOS keeps the installed
 # bundle when CFBundleVersion has not moved, so a re-signed build with the same
@@ -37,7 +35,8 @@
 # Usage:
 #   Scripts/ios-install.sh                     # re-sign, install, launch
 #   Scripts/ios-install.sh --no-launch         # leave the app closed
-#   Scripts/ios-install.sh --install-weekly-job # schedule it, weekly
+#   Scripts/ios-install.sh --renew             # new seven days, even if it has them
+#   Scripts/ios-install.sh --install-weekly-job # do it by itself, Sundays and Wednesdays
 #   SCRIBE_IOS_UDID=... Scripts/ios-install.sh
 #
 # Signing. An app on an iPhone is signed by whoever puts it there, and Apple lets each
@@ -111,6 +110,9 @@ PROFILE_DIR="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 LAUNCH=1
 SCHEDULED=0
 INSTALL_JOB=0
+# A profile with less than this left is replaced. They last seven days, so this is every one
+# that was not made in the last 24 hours.
+RENEW_BELOW_HOURS=144
 JOB_LABEL="com.scribe.ios-resign"
 JOB_PLIST="$HOME/Library/LaunchAgents/$JOB_LABEL.plist"
 JOB_LOG="$HOME/Library/Logs/scribe-ios-resign.log"
@@ -120,6 +122,7 @@ for arg in "$@"; do
         --no-launch)         LAUNCH=0 ;;
         --scheduled)         SCHEDULED=1; LAUNCH=0 ;;
         --install-weekly-job) INSTALL_JOB=1 ;;
+        --renew)             RENEW_BELOW_HOURS=100000 ;;
         --help|-h)   sed -n '2,35p' "$0"; exit 0 ;;
         *) echo "error: unknown option $arg" >&2; exit 2 ;;
     esac
@@ -130,26 +133,33 @@ done
 # thinking about it; a job that quietly stopped renewing would be worse than no
 # job at all, because the first symptom would be "Unable to Verify App" on a
 # morning when the phone was needed.
-if [ "$SCHEDULED" = "1" ]; then
-    notify_failure() {
-        status=$?
-        [ "$status" = "0" ] && return 0
-        osascript -e 'display notification "Weekly re-signing failed. Run Scripts/ios-install.sh by hand — the app stops launching when the profile expires." with title "Scribe" sound name "Basso"' \
+SET_ASIDE=""
+on_exit() {
+    status=$?
+    # Still valid, and nothing has taken their place.
+    if [ -n "$SET_ASIDE" ] && [ -d "$SET_ASIDE" ]; then
+        mv -n "$SET_ASIDE"/*.mobileprovision "$PROFILE_DIR"/ 2>/dev/null || true
+        rmdir "$SET_ASIDE" 2>/dev/null || true
+        echo "==> The old profiles were put back" >&2
+    fi
+    [ "$status" = "0" ] && return 0
+    if [ "$SCHEDULED" = "1" ]; then
+        osascript -e 'display notification "Renewing the iPhone app failed. Connect the iPhone and run Scripts/ios-install.sh, or it stops opening when its seven days are over." with title "Scribe" sound name "Basso"' \
             >/dev/null 2>&1 || true
         echo "FAILED with status $status at $(date)" >&2
-    }
-    trap notify_failure EXIT
-fi
+    fi
+}
+trap on_exit EXIT
 
 # ------------------------------------------------------- weekly launchd job
 
 if [ "$INSTALL_JOB" = "1" ]; then
     mkdir -p "$(dirname "$JOB_PLIST")" "$(dirname "$JOB_LOG")"
-    # Wednesdays at 10:00. Weekday 3 rather than a 7-day interval because
-    # StartInterval counts from load and drifts across reboots, while a calendar
-    # entry that was missed while the Mac was asleep is run once on wake. The
-    # profile lasts seven days, so a fixed weekday with a day of slack either
-    # side is the shape that fits.
+    # Sundays and Wednesdays at 10:00. A profile lasts exactly seven days, so once a week
+    # leaves nothing for a day on which the phone is somewhere else; twice leaves three
+    # days or more. Calendar entries rather than an interval, because an interval counts
+    # from load and drifts across reboots, while an entry that was missed while the Mac was
+    # asleep is run once on wake.
     cat > "$JOB_PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -163,14 +173,24 @@ if [ "$INSTALL_JOB" = "1" ]; then
 		<string>--scheduled</string>
 	</array>
 	<key>StartCalendarInterval</key>
-	<dict>
-		<key>Weekday</key>
-		<integer>3</integer>
-		<key>Hour</key>
-		<integer>10</integer>
-		<key>Minute</key>
-		<integer>0</integer>
-	</dict>
+	<array>
+		<dict>
+			<key>Weekday</key>
+			<integer>0</integer>
+			<key>Hour</key>
+			<integer>10</integer>
+			<key>Minute</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>Weekday</key>
+			<integer>3</integer>
+			<key>Hour</key>
+			<integer>10</integer>
+			<key>Minute</key>
+			<integer>0</integer>
+		</dict>
+	</array>
 	<key>StandardOutPath</key>
 	<string>$JOB_LOG</string>
 	<key>StandardErrorPath</key>
@@ -183,10 +203,10 @@ PLIST
     launchctl bootout "gui/$(id -u)/$JOB_LABEL" 2>/dev/null || true
     launchctl bootstrap "gui/$(id -u)" "$JOB_PLIST"
     cat <<EOF
-==> Installed the weekly job
+==> Installed. The iPhone app now renews itself.
 
     Label:  $JOB_LABEL
-    Runs:   Wednesdays at 10:00
+    Runs:   Sundays and Wednesdays at 10:00
     Log:    $JOB_LOG
 
     It needs the phone reachable at that moment -- cable, or Wi-Fi with
@@ -253,19 +273,19 @@ EOF
 esac
 echo "==> Device $UDID is reachable"
 
-# ------------------------------------------------------- expired profiles
+# ---------------------------------------------------------- old profiles
 
-# Only profiles for this app and its watch app, and only ones that have actually
-# lapsed. A blanket delete would take out every other project's profile on this
-# machine, which is a rude thing for a script about one app to do.
+# Only profiles for this app and its watch app. A blanket sweep would take every other
+# project's profile on this machine, which is a rude thing for a script about one app to do.
 #
 # The match is against the full application-identifier including the closing
 # tag, and that precision is needed rather than tidy: "$TEAM_ID.$BUNDLE_ID"
 # is a prefix of "$TEAM_ID.$WATCH_BUNDLE_ID", so a substring test
 # for the phone app would quietly also match the watch app's profile and report
 # it under the wrong name.
+OLD_END=0
 if [ -d "$PROFILE_DIR" ]; then
-    NOW="$(date -u +%Y%m%d%H%M%S)"
+    NOW="$(date +%s)"
     for profile in "$PROFILE_DIR"/*.mobileprovision; do
         [ -e "$profile" ] || continue
         plist="$(security cms -D -i "$profile" 2>/dev/null)" || continue
@@ -279,13 +299,17 @@ if [ -d "$PROFILE_DIR" ]; then
         esac
         expiry="$(printf '%s' "$plist" \
             | plutil -extract ExpirationDate raw - 2>/dev/null)" || continue
-        expiry_stamp="$(date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$expiry" \
-            +%Y%m%d%H%M%S 2>/dev/null)" || continue
-        if [ "$expiry_stamp" \< "$NOW" ]; then
+        ends="$(date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$expiry" +%s 2>/dev/null)" || continue
+        if [ "$ends" -le "$NOW" ]; then
             echo "==> Removing expired $which profile (expired $expiry)"
             rm -f "$profile"
+        elif [ $(( (ends - NOW) / 3600 )) -lt "$RENEW_BELOW_HOURS" ]; then
+            echo "==> Renewing the $which profile, which had $(( (ends - NOW) / 86400 )) days left"
+            [ -n "$SET_ASIDE" ] || SET_ASIDE="$(mktemp -d "${TMPDIR:-/tmp}/scribe-profiles.XXXXXX")"
+            mv "$profile" "$SET_ASIDE"/
+            [ "$which" != "phone app" ] || OLD_END="$ends"
         else
-            echo "==> Existing $which profile is valid until $expiry"
+            echo "==> The $which profile was made today and is valid until $expiry"
         fi
     done
 fi
@@ -318,24 +342,41 @@ give_up() {
     exit 1
 }
 
+BUILD_LOG="$(mktemp "${TMPDIR:-/tmp}/scribe-build.XXXXXX")"
+build_app() {
+    set +e
+    xcodebuild build \
+        -project "$PROJECT" \
+        -scheme "$SCHEME" \
+        -configuration "$CONFIGURATION" \
+        -destination "platform=iOS,id=$UDID" \
+        -derivedDataPath "$DERIVED" \
+        -allowProvisioningUpdates \
+        -allowProvisioningDeviceRegistration \
+        CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+        DEVELOPMENT_TEAM="$TEAM_ID" \
+        SCRIBE_BUNDLE_ID="$BUNDLE_ID" \
+        SCRIBE_WATCH_SHARES="$1" \
+        ENABLE_DEBUG_DYLIB=NO \
+        > "$BUILD_LOG" 2>&1
+    BUILD_STATUS=$?
+    set -e
+    grep -E "error:|Signing Identity:|Provisioning Profile:|BUILD (SUCCEEDED|FAILED)" "$BUILD_LOG" | sort -u || true
+}
+
 echo "==> Building $SCHEME ($CONFIGURATION), CFBundleVersion $BUILD_NUMBER"
-set +e
-xcodebuild build \
-    -project "$PROJECT" \
-    -scheme "$SCHEME" \
-    -configuration "$CONFIGURATION" \
-    -destination "platform=iOS,id=$UDID" \
-    -derivedDataPath "$DERIVED" \
-    -allowProvisioningUpdates \
-    -allowProvisioningDeviceRegistration \
-    CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-    DEVELOPMENT_TEAM="$TEAM_ID" \
-    SCRIBE_BUNDLE_ID="$BUNDLE_ID" \
-    ENABLE_DEBUG_DYLIB=NO \
-    2>&1 | grep -E "error:|Signing Identity:|Provisioning Profile:|BUILD (SUCCEEDED|FAILED)" \
-    | sort -u
-BUILD_STATUS="${PIPESTATUS[0]}"
-set -e
+WATCH_SHARES=YES
+build_app YES
+# Apple sometimes answers with a Watch profile that names no App Group although the app has
+# one, and Xcode does not notice that the link is missing, so it never mends it. The iPhone
+# must not lose its seven days over that. Without the group the Watch still records; its
+# watch face says "open Scribe" instead of showing what is going on.
+if [ "$BUILD_STATUS" != "0" ] && grep -q "error:.*application-groups" "$BUILD_LOG"; then
+    echo "==> Apple left out the Watch's App Group. Building again without it."
+    WATCH_SHARES=NO
+    build_app NO
+fi
+rm -f "$BUILD_LOG"
 [ "$BUILD_STATUS" = "0" ] || give_up "The app could not be built."
 [ -d "$APP" ] || give_up "The build made no app."
 
@@ -347,6 +388,17 @@ printf '    minos: %s\n' \
 
 EXPIRY="$(security cms -D -i "$APP/embedded.mobileprovision" 2>/dev/null \
           | plutil -extract ExpirationDate raw - 2>/dev/null || echo unknown)"
+
+# The new ones are inside the app, so the old ones have nothing left to do.
+if [ -n "$SET_ASIDE" ]; then rm -f "$SET_ASIDE"/*.mobileprovision; rmdir "$SET_ASIDE"; SET_ASIDE=""; fi
+
+# Looked at rather than assumed: this script once reported a renewal that was none.
+NEW_END="$(date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$EXPIRY" +%s 2>/dev/null || echo 0)"
+if [ "$OLD_END" -gt 0 ] && [ "$NEW_END" -le "$OLD_END" ]; then
+    echo "warning: Apple gave the same end date again, so nothing was won." >&2
+    [ "$SCHEDULED" != "1" ] || osascript -e 'display notification "The iPhone app was installed again, but its seven days did not start anew." with title "Scribe"' >/dev/null 2>&1 || true
+fi
+when_here() { date -j -f "%Y-%m-%dT%H:%M:%SZ" -u "$1" +%s 2>/dev/null | xargs -I{} date -r {} "+%A %e %B, %H:%M" 2>/dev/null || echo "$1"; }
 
 # ------------------------------------------------------------- watch app
 
@@ -418,7 +470,7 @@ fi
 # recorder for ever, which is exactly the confident wrong answer this app must
 # not give -- so its absence is worth catching at build time rather than
 # discovering on a wrist.
-if ! codesign -d --entitlements - --xml "$COMPLICATION" 2>/dev/null \
+if [ "$WATCH_SHARES" = "YES" ] && ! codesign -d --entitlements - --xml "$COMPLICATION" 2>/dev/null \
      | plutil -convert xml1 -o - - 2>/dev/null \
      | grep -qF "group.$BUNDLE_ID.watch"; then
     echo "error: the complication is signed without the App Group entitlement." >&2
@@ -497,12 +549,18 @@ if [ "$LAUNCH" = "1" ]; then
     echo "==> Launching"
     LAUNCH_OUTPUT="$(xcrun devicectl device process launch \
                      --device "$UDID" "$BUNDLE_ID" 2>&1 || true)"
+    # Straight after an install the phone sometimes says no, and yes a moment later.
+    case "$LAUNCH_OUTPUT" in *"Launched application"*) ;; *)
+        sleep 5
+        LAUNCH_OUTPUT="$(xcrun devicectl device process launch --device "$UDID" "$BUNDLE_ID" 2>&1 || true)" ;;
+    esac
     case "$LAUNCH_OUTPUT" in
         *"Launched application"*) ;;
         *)
         cat >&2 <<EOF
 
-warning: the app installed but would not launch.
+The app is installed, but did not open by itself. If the iPhone is locked, that is why:
+unlock it and open Scribe.
 
   If this is the first install from a new certificate, the phone needs the
   developer trusted once, by hand:
@@ -518,12 +576,12 @@ fi
 
 cat <<EOF
 
-==> Done. Phone app profile expires $EXPIRY
-             watch app profile expires $WATCH_EXPIRY
+==> Done. The iPhone app works until $(when_here "$EXPIRY"),
+             the Watch app until $(when_here "$WATCH_EXPIRY").
 
-    The app stops launching when that passes. Re-run this script to refresh it.
+    Run this again before then, on any later day, and the seven days start anew.
 
-    Watch app: ${WATCH_INSTALL_NOTE:-not attempted}
+    Watch app: ${WATCH_INSTALL_NOTE:-not attempted}$([ "$WATCH_SHARES" = "YES" ] || printf '\n    Its watch face will not show whether Scribe is recording, until Apple links its App Group again.')
 
     The watch app is installed straight to the watch rather than left for the
     phone to hand over, because that hand-over fails on this setup: it runs to
