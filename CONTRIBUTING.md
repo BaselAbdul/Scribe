@@ -23,6 +23,8 @@ swift build
 swift test
 ```
 
+On a Mac with few processors, use `swift test --no-parallel`.
+
 `Scripts/bundle.sh` makes the real app; see the [README](README.md#build-it-yourself).
 
 - **A test first.** Write one that fails, then make it pass. No test may use the microphone,

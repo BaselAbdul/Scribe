@@ -21,11 +21,11 @@ There is no account, no subscription and no server.
 Scribe is free, and stays free. If it saves you time and you would like to give something back,
 you can send any amount by bank transfer. Thank you.
 
-| | |
-|---|---|
-| **Account title** | BASEL ABDUL MAJID |
-| **Bank** | HBL (Habib Bank Limited), Pakistan |
-| **IBAN** | PK80 HABB 0018 5370 0001 5803 |
+<table>
+<tr><td><b>Account title</b></td><td>BASEL ABDUL MAJID</td></tr>
+<tr><td><b>Bank</b></td><td>HBL (Habib Bank Limited), Pakistan</td></tr>
+<tr><td><b>IBAN</b></td><td>PK80 HABB 0018 5370 0001 5803</td></tr>
+</table>
 
 To copy the IBAN:
 
