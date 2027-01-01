@@ -180,7 +180,7 @@ struct ReminderButton: View {
     var body: some View {
         if let form = actions.reminder(id) {
             Button("Add Reminder…", systemImage: "bell") { isOpen = true }
-                .controlSize(.small).buttonStyle(.bordered).fixedSize()
+                .labelStyle(.roomy).controlSize(.small).buttonStyle(.bordered).fixedSize().help("Add a reminder for this")
                 .popover(isPresented: $isOpen, arrowEdge: .bottom) { form }
         }
     }

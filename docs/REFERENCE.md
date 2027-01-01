@@ -238,7 +238,8 @@ recordings during a meeting without leaving the call window. Opening Scribe
 again from the Dock or Spotlight brings the window back.
 
 The main window has a floating glass sidebar: Today, Meetings, Promises, Ask, Live and
-Settings. The button at its top makes it narrow, with only the icons.
+Settings. The button at its top makes it narrow, with only the icons. In
+a small window it is narrow by itself, and the same button shows the names.
 Settings also open in a window of their own with ⌘, and the two are the same thing: a
 row of glass tabs named Intelligence, Audio, Recording, Always Listening, Finding Meetings,
 Screen, Transcription, Vocabulary, ChatGPT, Storage and Permissions. They are written

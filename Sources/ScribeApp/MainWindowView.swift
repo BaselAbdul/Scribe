@@ -45,12 +45,22 @@ struct MainWindowView: View {
         _pane = State(initialValue: Pane(rawValue: saved) ?? .today)
     }
 
+    /// The smallest the window can be made. Every page has to fit into it: see `Scribe --stress --fits`.
+    static let smallest = CGSize(width: 860, height: 540)
+
     /// Only the icons, for somebody who wants the room.
-    @AppStorage("sidebarIsNarrow") private var isNarrow = false
+    @AppStorage("sidebarIsNarrow") private var wantsIcons = false
+    /// In a small window the icons are shown without being asked for, and the names when they
+    /// are. What was chosen for a large window is kept for when it is large again.
+    @State private var isSmall = false
+    @State private var wantsNames = false
+    private var isNarrow: Binding<Bool> {
+        Binding(get: { isSmall ? !wantsNames : wantsIcons }, set: { if isSmall { wantsNames = !$0 } else { wantsIcons = $0 } })
+    }
 
     var body: some View {
         HStack(spacing: 0) {
-            GlassSidebar(chosen: pane, isNarrow: isNarrow) { pane = $0 }
+            GlassSidebar(chosen: pane, isNarrow: isNarrow.wrappedValue) { pane = $0 }
                 .ignoresSafeArea(.container, edges: .top)
             // Banners are laid out above the pane inside one stack, and the pane takes
             // the rest. A `List` asked for its ideal height answers with every row it
@@ -60,14 +70,21 @@ struct MainWindowView: View {
                 BannerStack()
                 detail.frame(minHeight: 0, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        // Should a page ever ask for more than there is, it is cut on its right, and the
+        // sidebar stays where it is.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 940 } action: { small in
+            isSmall = small
+            wantsNames = false
         }
         // Behind all of it, so that there is something for the glass to bend.
         .background { Wash(engine.state.isActive ? .listening : .calm) }
         .background { ClearTitlebar() }
         .navigationTitle(pane.title)
         .toolbar {
-            SidebarToggle(isNarrow: $isNarrow)
+            SidebarToggle(isNarrow: isNarrow)
             RecorderToolbar(engine: engine)
         }
         .modifier(SoftToolbarEdge())

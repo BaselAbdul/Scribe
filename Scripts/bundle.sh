@@ -123,6 +123,8 @@ cp "$REPO_ROOT/Resources/Credits.html" "$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PA
 # rather than let that slip out. Regenerate with Scripts/make-icon.sh.
 if [ -f "$REPO_ROOT/Resources/Scribe.icns" ]; then
     cp "$REPO_ROOT/Resources/Scribe.icns" "$APP/Contents/Resources/"
+    # The same icon with a look for the dark, which macOS 26 and later use instead.
+    cp "$REPO_ROOT/Resources/Assets.car" "$APP/Contents/Resources/"
 else
     echo "error: Resources/Scribe.icns not found. Run Scripts/make-icon.sh."
     exit 1

@@ -39,3 +39,14 @@ struct GlassTabsTests {
         #expect(plan.start(of: 10) + plan.cells[10] + 2 * TabPlan.inset == plan.total)
     }
 }
+
+@Suite("The list and the meeting share the window")
+struct ListAndPageTests {
+    @Test("There is always room for a meeting beside the list", arguments: [638, 774, 718, 854, 1_018, 1_400] as [CGFloat])
+    func shares(width: CGFloat) {
+        let share = ListAndPage(width: width)
+        #expect(share.list >= 228 && share.list <= 288)
+        #expect(width - share.list >= 400)
+        #expect(share.isTight == (width - share.list < 530))
+    }
+}

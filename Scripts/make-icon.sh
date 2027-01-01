@@ -1,7 +1,7 @@
 #!/bin/bash
-# make-icon.sh — regenerate Resources/Scribe.icns from the master artwork.
+# make-icon.sh — regenerate the app icons, light and dark, from the master artwork.
 #
-# Not run by bundle.sh. The .icns is committed, so this only needs running when
+# Not run by bundle.sh. What it makes is committed, so this only needs running when
 # Resources/AppIcon.master.jpg changes.
 #
 # Two things here are deliberate:
@@ -58,3 +58,25 @@ printf '    %s\n' "$(ls "$ICONSET" | tr '\n' ' ')"
 echo "==> Compiling $OUT"
 iconutil -c icns "$ICONSET" -o "$OUT"
 echo "    $(du -h "$OUT" | cut -f1)  $OUT"
+
+# ---------------------------------------------------------------- in the dark
+#
+# From macOS 26 an icon has layers, and a look for the dark. The light look in
+# Resources/Scribe.icon is the picture that the iPhone has; the dark one is the same ribbon in
+# silver, on black. Older systems go on using the .icns above, which has only the light one.
+echo "==> Drawing the dark icon"
+swiftc -O -target arm64-apple-macos14.4 Scripts/make-dark-icon.swift -o "$BUILD/make-dark-icon"
+"$BUILD/make-dark-icon" "$MASTER" "$BUILD/dark"
+LAYERS="$REPO_ROOT/Resources/Scribe.icon"
+PHONE="$REPO_ROOT/iOS/ScribeMobile/Assets.xcassets/AppIcon.appiconset"
+cp "$BUILD/dark/ribbon.png" "$BUILD/dark/wave.png" "$LAYERS/Assets/"
+cp "$PHONE/AppIcon-1024.png" "$LAYERS/Assets/light.png"
+cp "$BUILD/dark/dark.png" "$PHONE/AppIcon-dark-1024.png"
+
+echo "==> Compiling Resources/Assets.car"
+mkdir -p "$BUILD/car"
+xcrun actool "$LAYERS" --compile "$BUILD/car" --app-icon Scribe --platform macosx --target-device mac \
+    --minimum-deployment-target 14.4 --output-partial-info-plist "$BUILD/car/partial.plist" >"$BUILD/actool.log" 2>&1 \
+    || { cat "$BUILD/actool.log"; exit 1; }
+cp "$BUILD/car/Assets.car" "$REPO_ROOT/Resources/Assets.car"
+echo "    $(du -h "$REPO_ROOT/Resources/Assets.car" | cut -f1)  $REPO_ROOT/Resources/Assets.car"

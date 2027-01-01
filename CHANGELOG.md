@@ -1,5 +1,12 @@
 # What changed
 
+## 1.0.5, 1 January 2027
+
+- **Mac:** nothing is cut off any more when the window is made small. The list of meetings gets
+  narrower, the buttons over a meeting become icons, and so does the sidebar.
+- **Mac and iPhone:** an app icon for the dark, with the ribbon in silver. It is used when the
+  icons of your Mac or iPhone are set to Dark or Automatic.
+
 ## 1.0.4, 1 January 2027
 
 - **Mac:** the settings are a row of glass tabs over the page, and no longer a second list beside

@@ -28,8 +28,12 @@ struct MeetingsPane: View {
     var body: some View {
         Group {
             if engine.sessions.isEmpty { nothing } else {
+                // The width is shared here, or the page would ask for more than there is, and a
+                // window that gets less than it asks for is cut off on both sides.
+                GeometryReader { space in
+                let share = ListAndPage(width: space.size.width)
                 HStack(spacing: 0) {
-                    list.frame(width: 288)
+                    list.frame(width: share.list)
                     Divider().opacity(0.5)
                     if let session = engine.sessions.first(where: { $0.id == chosen }) {
                         MeetingPage(session: session).id(session.id).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -37,6 +41,8 @@ struct MeetingsPane: View {
                         ContentUnavailableView("Choose a Meeting", systemImage: "rectangle.stack", description: Text("What was decided and promised in it will be shown here."))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                }
+                .environment(\.isTight, share.isTight)
                 }
             }
         }

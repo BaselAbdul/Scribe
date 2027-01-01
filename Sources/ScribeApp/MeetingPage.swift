@@ -21,6 +21,8 @@ struct MeetingPage: View {
     @State private var isReviewing = false
     @State private var target: TimeInterval?
     @State private var moments: [UnclearMoment] = []
+    @Environment(\.isTight) private var isTight
+    private var margin: CGFloat { isTight ? Space.large : Space.wide }
 
     /// What the unclear moments depend on. They are worked out from files, and so not each
     /// time something on the page is drawn.
@@ -38,13 +40,13 @@ struct MeetingPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header.frame(maxWidth: Space.readingWidth, alignment: .leading).padding(.horizontal, Space.wide).padding(.top, Space.wide).padding(.bottom, Space.medium).frame(maxWidth: .infinity)
+            header.frame(maxWidth: Space.readingWidth, alignment: .leading).padding(.horizontal, margin).padding(.top, Space.wide).padding(.bottom, Space.medium).frame(maxWidth: .infinity)
             ZStack(alignment: .top) {
                 switch side {
-                case .summary: ScrollView { summary.frame(maxWidth: Space.readingWidth).padding(.horizontal, Space.wide).padding(.top, Space.medium).padding(.bottom, Space.huge).frame(maxWidth: .infinity) }
+                case .summary: ScrollView { summary.frame(maxWidth: Space.readingWidth).padding(.horizontal, margin).padding(.top, Space.medium).padding(.bottom, Space.huge).frame(maxWidth: .infinity) }
                 case .transcript: MeetingTranscript(session: session, target: $target)
                 }
-                PlayerBar(session: session).padding(.top, Space.small)
+                PlayerBar(session: session).padding(.top, Space.small).padding(.horizontal, Space.small)
             }
             .frame(minHeight: 0, maxHeight: .infinity)
         }
@@ -78,7 +80,7 @@ struct MeetingPage: View {
                 ShareMenu(session: session)
                 Menu("More", systemImage: "ellipsis") { MeetingMenu(session: session) }.menuIndicator(.hidden).fixedSize()
             }
-            .controlSize(.large)
+            .controlSize(.large).labelStyle(.roomy)
         }
     }
 
@@ -312,7 +314,7 @@ struct PlayerBar: View {
                     Slider(value: Binding(get: { drag ?? player.position }, set: { drag = $0 }), in: 0...max(1, session.duration)) { isDragging in
                         if !isDragging, let time = drag { player.seek(to: time); drag = nil }
                     }
-                    .controlSize(.small).frame(width: 240).accessibilityLabel("Position")
+                    .controlSize(.small).frame(minWidth: 60, idealWidth: 240, maxWidth: 240).accessibilityLabel("Position")
                     Text(formatDuration(session.duration)).font(.system(size: 12)).monospacedDigit().foregroundStyle(Palette.quiet)
                     Button("Stop", systemImage: "xmark") { player.stop() }.labelStyle(.iconOnly).buttonStyle(.plain).frame(width: 28, height: 28).contentShape(Rectangle()).help("Stop")
                 }

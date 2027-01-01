@@ -61,7 +61,7 @@ struct MeetingTranscript: View {
             }
             HStack(spacing: 5) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Palette.quiet).accessibilityHidden(true)
-                TextField("Find in this meeting", text: $find).textFieldStyle(.plain).frame(width: 150)
+                TextField("Find in this meeting", text: $find).textFieldStyle(.plain).frame(minWidth: 60, idealWidth: 150, maxWidth: 150)
                     .onSubmit { next(blocks, proxy) }
             }
             .font(.system(size: 13))

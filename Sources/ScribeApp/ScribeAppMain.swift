@@ -44,7 +44,7 @@ struct ScribeAppMain: App {
             MainWindowView()
                 .environment(engine)
                 .environment(assistant)
-                .frame(minWidth: 860, minHeight: 540)
+                .frame(minWidth: MainWindowView.smallest.width, minHeight: MainWindowView.smallest.height)
                 .tint(Palette.ink)
                 .onAppear { appDelegate.attach(engine, assistant) }
                 .modifier(MainWindowReopener(delegate: appDelegate))

@@ -15,7 +15,7 @@ body:
     validations: { required: true }
   - type: input
     id: version
-    attributes: { label: Versions, description: "Scribe (menu Scribe, About Scribe) and the system, for example: Scribe 1.0.4, macOS 27.3" }
+    attributes: { label: Versions, description: "Scribe (menu Scribe, About Scribe) and the system, for example: Scribe 1.0.5, macOS 27.3" }
     validations: { required: true }
   - type: checkboxes
     id: private

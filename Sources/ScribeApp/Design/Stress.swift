@@ -69,6 +69,7 @@ enum Stress {
         engine.reloadSessions()
         if CommandLine.arguments.contains("--by-hand") { return try await watch(engine, pulse) }
         for _ in 0..<300 where !(engine.hasReadSessionsFolder && assistant.hasLoaded) { try await Task.sleep(for: .milliseconds(20)) }
+        if CommandLine.arguments.contains("--fits") { pulse.stop(); return try await fits(engine, assistant, defaults) }
         try await Task.sleep(for: .milliseconds(1_200))
         report("opening the window", pulse.take())
 
@@ -100,6 +101,89 @@ enum Stress {
         report("the library is read again", pulse.take())
         if let index = CommandLine.arguments.firstIndex(of: "--stress"), CommandLine.arguments.count > index + 1 { try Snapshot.save(window, to: URL(fileURLWithPath: CommandLine.arguments[index + 1])) }
         pulse.stop()
+    }
+
+    /// Whether each page fits into the smallest window there can be. A page that needs more is
+    /// cut off on both sides, and a picture does not show it, because a window for a picture
+    /// grows until everything is in it.
+    private static func fits(_ engine: RecordingEngine, _ assistant: Assistant, _ defaults: UserDefaults) async throws {
+        let pages: [(String, String, String)] = [("today", "", ""), ("promises", "", ""), ("ask", "", ""), ("live", "", ""), ("meetings", "summary", ""), ("meetings", "transcript", "")]
+            + ["intelligence", "audio", "recording", "listening", "meetings", "screen", "transcription", "vocabulary", "chatGPT", "storage", "permissions"].map { ("settings", "", $0) }
+        var failed = 0
+        for isNarrow in [false, true] {
+            for (pane, side, settings) in pages {
+                defaults.set(isNarrow, forKey: "sidebarIsNarrow")
+                engine.settings.selectedPane = pane
+                if !settings.isEmpty { engine.settings.settingsPane = settings }
+                MeetingPage.firstSide = side == "transcript" ? .transcript : .summary
+                // Long names with nowhere to break, as files have.
+                if let first = engine.sessions.first { engine.change(first.id) { $0.title = "Digital_Library_Change-Request_With_A_Long_Name" } }
+                let host = NSHostingController(rootView: MainWindowView(startingAt: pane).defaultAppStorage(defaults).toggleStyle(.ink).environment(engine).environment(assistant))
+                let window = Snapshot.InUse(contentRect: CGRect(origin: CGPoint(x: 60, y: 60), size: MainWindowView.smallest), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentViewController = host
+                window.setContentSize(MainWindowView.smallest)
+                window.orderFrontRegardless()
+                try await Task.sleep(for: .milliseconds(260))
+                let needed = host.sizeThatFits(in: CGSize(width: 10, height: MainWindowView.smallest.height)).width, isFine = needed <= MainWindowView.smallest.width
+                if !isFine { failed += 1 }
+                print("\(isFine ? "fits   " : "CUT OFF") needs \(Int(needed)) of \(Int(MainWindowView.smallest.width))   \(isNarrow ? "icons" : "names")  \(pane) \(side)\(settings)")
+                window.orderOut(nil)
+            }
+        }
+        // The Meetings page shares out what there is and never asks for more, so what is in it
+        // is measured by itself, at the widths that it gets.
+        guard let session = engine.sessions.first(where: { assistant.insights[$0.id] != nil && $0.people?.isEmpty == false }) else { return print("no meeting to measure") }
+        let sidebars = [GlassSidebar.wide + GlassSidebar.gap, GlassSidebar.narrow + GlassSidebar.gap]
+        for (isPlaying, side) in [(false, MeetingPage.Side.summary), (true, .summary), (false, .transcript), (true, .transcript)] {
+            assistant.player.pretend(isPlaying ? session.id : nil)
+            MeetingPage.firstSide = side
+            var worst = (room: CGFloat(0), needed: CGFloat(0), window: CGFloat(0))
+            for window in stride(from: MainWindowView.smallest.width, through: 1_300, by: 20) {
+                for sidebar in sidebars {
+                    let share = ListAndPage(width: window - sidebar), room = window - sidebar - share.list - 1
+                    let host = NSHostingController(rootView: MeetingPage(session: session).environment(\.isTight, share.isTight).environment(engine).environment(assistant))
+                    _ = host.view
+                    let needed = host.sizeThatFits(in: CGSize(width: room, height: 540)).width
+                    if needed - room > worst.needed - worst.room || worst.room == 0 { worst = (room, needed, window) }
+                }
+            }
+            let isFine = worst.needed <= worst.room + 0.5
+            if !isFine { failed += 1 }
+            print("\(isFine ? "fits   " : "CUT OFF") a meeting, \(side.rawValue)\(isPlaying ? ", playing" : ""): needs \(Int(worst.needed)) of \(Int(worst.room)) in a window of \(Int(worst.window))")
+        }
+        assistant.player.pretend(session.id)
+        MeetingPage.firstSide = .summary
+        for isTight in [true, false] {
+            let least = NSHostingController(rootView: MeetingPage(session: session).environment(\.isTight, isTight).environment(engine).environment(assistant)).sizeThatFits(in: CGSize(width: 10, height: 540)).width
+            print("a meeting needs at least \(Int(least)) with \(isTight ? "pictures" : "names") on its buttons")
+        }
+        assistant.player.pretend(nil)
+        if let index = CommandLine.arguments.firstIndex(of: "--fits"), CommandLine.arguments.count > index + 1 {
+            // One window, made smaller and larger again, as somebody does by hand.
+            let folder = URL(fileURLWithPath: CommandLine.arguments[index + 1])
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defaults.set(false, forKey: "sidebarIsNarrow")
+            engine.settings.selectedPane = "meetings"
+            engine.revealSession(session.id)
+            let view = MainWindowView(startingAt: "meetings").frame(minWidth: MainWindowView.smallest.width, minHeight: MainWindowView.smallest.height)
+            let host = NSHostingController(rootView: view.defaultAppStorage(defaults).toggleStyle(.ink).tint(Palette.ink).environment(engine).environment(assistant).environment(\.controlActiveState, .key))
+            host.sceneBridgingOptions = .all
+            let window = Snapshot.InUse(contentRect: CGRect(x: 60, y: 60, width: 1_240, height: 620), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentViewController = host
+            window.toolbarStyle = .unified
+            window.orderFrontRegardless()
+            for (step, width) in [1_240, 1_000, 930, 860, 1_000].enumerated() {
+                let from = window.frame.width
+                for part in 1...12 { window.setContentSize(CGSize(width: from + (CGFloat(width) - from) * CGFloat(part) / 12, height: 620)); try await Task.sleep(for: .milliseconds(16)) }
+                try await Task.sleep(for: .milliseconds(600))
+                print("asked for \(width), the window is \(Int(window.contentView?.frame.width ?? 0))")
+                try Snapshot.save(window, to: folder.appendingPathComponent("\(step)-\(width).png"))
+            }
+        }
+        print(failed == 0 ? "everything fits" : "\(failed) cut off")
     }
 
     /// Left open for somebody, or something, outside to use. Writes down what happens.

@@ -9,6 +9,10 @@ import ScribeInsight
 final class ProofPlayer {
 
     private(set) var playing: (session: UUID, range: ClosedRange<TimeInterval>)?
+    #if DEBUG
+    /// Shows the player without a sound, to see whether it fits.
+    func pretend(_ session: UUID?) { playing = session.map { ($0, 0...60) } }
+    #endif
     /// Where it has got to, in the recording.
     private(set) var position: TimeInterval = 0
     private(set) var isPaused = false
