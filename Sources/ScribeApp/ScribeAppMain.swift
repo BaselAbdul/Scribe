@@ -18,6 +18,7 @@ enum Launch {
         #if DEBUG
         // Draws every screen from invented meetings and leaves. Never in a release.
         if let folder = Snapshot.requested { Snapshot.run(into: folder) }
+        if Stress.isRequested { Stress.run() }
         #endif
         ScribeAppMain.main()
     }

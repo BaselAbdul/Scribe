@@ -20,9 +20,10 @@ struct MeetingTranscript: View {
     @State private var correcting: TranscriptSegment?
     @State private var corrected = ""
     @State private var find = ""
+    @State private var known = Remembered<Session, [TranscriptBlock]>()
 
     var body: some View {
-        let blocks = TranscriptBlock.make(session)
+        let blocks = known(session) { TranscriptBlock.make($0) }
         if blocks.isEmpty {
             ContentUnavailableView("No Transcript", systemImage: "text.badge.xmark", description: Text("Choose More, then Write It Down, to make one from the sound."))
         } else {

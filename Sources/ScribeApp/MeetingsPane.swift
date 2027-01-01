@@ -90,18 +90,49 @@ struct MeetingsPane: View {
             if shown.isEmpty {
                 ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease", description: Text("No meeting has that in its name or its people. To search what was said, use Ask."))
             } else {
-                List(selection: $chosen) {
-                    ForEach(Self.byDay(shown), id: \.title) { day in
-                        Text(day.title).sectionTitle().padding(.top, Space.small).listRowSeparator(.hidden).selectionDisabled()
+                rows
+            }
+        }
+    }
+
+    /// Not a `List`: that one puts each of its rows through the older layout of AppKit to find
+    /// out how high it is, which was a quarter of the time this page took, and it shows what
+    /// is chosen in the Mac's accent colour. The arrow keys work here as they did there.
+    private var rows: some View {
+        let shown = shown, days = knownDays(DaysKey(sessions: shown, today: Calendar.current.startOfDay(for: Date()))) { Self.byDay($0.sessions) }
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(days, id: \.title) { day in
+                        Text(day.title).sectionTitle().padding(.top, Space.medium).padding(.bottom, 4).padding(.horizontal, 12).accessibilityAddTraits(.isHeader)
                         ForEach(day.sessions) { session in
-                            MeetingRow(session: session).tag(session.id).contextMenu { MeetingMenu(session: session) }.listRowSeparator(.hidden)
+                            MeetingRow(session: session, isChosen: session.id == chosen) { chosen = session.id; hasKeys = true }.contextMenu { MeetingMenu(session: session) }
                         }
                     }
                 }
-                .listStyle(.inset).scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 28)
-                .frame(minHeight: 0, maxHeight: .infinity)
+                .padding(.horizontal, Space.small).padding(.bottom, Space.large)
             }
+            .focusable().focusEffectDisabled().focused($hasKeys)
+            .onMoveCommand { way in
+                guard way == .up || way == .down, let next = Self.next(to: chosen, in: shown.map(\.id), isDown: way == .down) else { return }
+                chosen = next
+                proxy.scrollTo(next)
+            }
+            .onAppear { if let chosen, chosen != shown.first?.id { proxy.scrollTo(chosen, anchor: .center) } }
+            .onChange(of: chosen) { _, id in if let id { proxy.scrollTo(id) } }
         }
+        .frame(minHeight: 0, maxHeight: .infinity)
+        .accessibilityElement(children: .contain).accessibilityLabel("Meetings")
+    }
+
+    @FocusState private var hasKeys: Bool
+    private struct DaysKey: Equatable { var sessions: [Session], today: Date }
+    @State private var knownDays = Remembered<DaysKey, [(title: String, sessions: [Session])]>()
+
+    static func next(to id: UUID?, in all: [UUID], isDown: Bool) -> UUID? {
+        guard let id, let index = all.firstIndex(of: id) else { return all.first }
+        let next = index + (isDown ? 1 : -1)
+        return all.indices.contains(next) ? all[next] : nil
     }
 
     static func byDay(_ sessions: [Session], now: Date = Date(), calendar: Calendar = .current) -> [(title: String, sessions: [Session])] {
@@ -144,6 +175,9 @@ extension EnvironmentValues {
 @MainActor
 struct MeetingRow: View {
     var session: Session
+    var isChosen = false
+    var choose: () -> Void = {}
+    @State private var isUnder = false
     @Environment(RecordingEngine.self) private var engine
     @Environment(Assistant.self) private var assistant
 
@@ -153,8 +187,16 @@ struct MeetingRow: View {
             Text("\(session.createdAt.formatted(date: .omitted, time: .shortened)), \(spokenLength(session.duration))").font(.system(size: 12)).foregroundStyle(Palette.quiet)
             Label(state.text, systemImage: state.symbol).font(.system(size: 11)).foregroundStyle(Palette.quiet).lineLimit(1)
         }
-        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8).padding(.horizontal, 12)
+        .background {
+            if isChosen { GlassLens(radius: 12, strength: 0) } else if isUnder { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.line.opacity(0.06)) }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: choose)
+        .onHover { isUnder = $0 }
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton).accessibilityAction(.default, choose)
     }
 
     private var state: (text: String, symbol: String) {

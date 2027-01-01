@@ -196,8 +196,8 @@ public struct GlassRim<S: InsettableShape>: View {
         ZStack {
             shape.strokeBorder(Palette.line.opacity(contrast == .increased ? 0.55 : isDark ? 0.10 : 0.07), lineWidth: 1)
             if contrast != .increased {
-                shape.inset(by: 0.5).strokeBorder(LinearGradient(colors: [.white.opacity(isDark ? 0.32 : 0.95), .white.opacity(isDark ? 0.04 : 0.20), .white.opacity(isDark ? 0.12 : 0.55)],
-                                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                LinearGradient(colors: [.white.opacity(isDark ? 0.32 : 0.95), .white.opacity(isDark ? 0.04 : 0.20), .white.opacity(isDark ? 0.12 : 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .edge(of: shape, width: 1, inset: 0.5)
             }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
@@ -230,16 +230,16 @@ public struct PrismEdge<S: InsettableShape>: View {
                 // narrow, or it would fill it.
                 GeometryReader { space in
                     let depth = min(16, min(space.size.width, space.size.height) * 0.085)
-                    shape.strokeBorder(light(0), lineWidth: depth).blur(radius: depth * 0.75).opacity(isDark ? 0.36 : 0.30).clipShape(shape)
+                    light(0).edge(of: shape, width: depth).blur(radius: depth * 0.75).opacity(isDark ? 0.36 : 0.30).clipShape(shape)
                 }
                 // Each colour is bent by a different amount, so the edge is there three
                 // times, a hair apart.
-                shape.strokeBorder(light(-16), lineWidth: 3).blur(radius: 2.2).opacity(isDark ? 0.90 : 0.80)
-                shape.inset(by: 1).strokeBorder(light(14), lineWidth: 1).opacity(0.65)
-                shape.strokeBorder(light(0), lineWidth: 1.5)
+                light(-16).edge(of: shape, width: 3).blur(radius: 2.2).opacity(isDark ? 0.90 : 0.80)
+                light(14).edge(of: shape, width: 1, inset: 1).opacity(0.65)
+                light(0).edge(of: shape, width: 1.5)
                 // And the glass itself, which is white where the light meets it.
-                shape.inset(by: 0.5).strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.95), location: 0), .init(color: .white.opacity(0), location: 0.30), .init(color: .white.opacity(0), location: 0.72), .init(color: .white.opacity(0.80), location: 1)],
-                                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1).blendMode(.plusLighter)
+                LinearGradient(stops: [.init(color: .white.opacity(0.95), location: 0), .init(color: .white.opacity(0), location: 0.30), .init(color: .white.opacity(0), location: 0.72), .init(color: .white.opacity(0.80), location: 1)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing).edge(of: shape, width: 1, inset: 0.5).blendMode(.plusLighter)
             }
         }
         .allowsHitTesting(false).accessibilityHidden(true)

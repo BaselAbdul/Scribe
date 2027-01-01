@@ -38,17 +38,20 @@ struct MainWindowView: View {
 
     @Environment(RecordingEngine.self) private var engine
     @Environment(Assistant.self) private var assistant
-    @State private var pane: Pane?
+    @State private var pane: Pane
 
     /// - Parameter saved: the last choice, so the window reopens where it was left.
     init(startingAt saved: String = Settings.shared.selectedPane) {
         _pane = State(initialValue: Pane(rawValue: saved) ?? .today)
     }
 
+    /// Only the pictures, for somebody who wants the room.
+    @AppStorage("sidebarIsNarrow") private var isNarrow = false
+
     var body: some View {
-        NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min: 176, ideal: 196, max: 240)
-        } detail: {
+        HStack(spacing: 0) {
+            GlassSidebar(chosen: pane, isNarrow: isNarrow) { pane = $0 }
+                .ignoresSafeArea(.container, edges: .top)
             // Banners are laid out above the pane inside one stack, and the pane takes
             // the rest. A `List` asked for its ideal height answers with every row it
             // has, which once pushed the window's own chrome off the screen, so each
@@ -58,14 +61,18 @@ struct MainWindowView: View {
                 detail.frame(minHeight: 0, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background { Wash(engine.state.isActive ? .listening : .calm) }
-            .background { ClearTitlebar() }
-            .navigationTitle(pane?.title ?? "Scribe")
-            .toolbar { RecorderToolbar(engine: engine) }
-            .modifier(SoftToolbarEdge())
         }
+        // Behind all of it, so that there is something for the glass to bend.
+        .background { Wash(engine.state.isActive ? .listening : .calm) }
+        .background { ClearTitlebar() }
+        .navigationTitle(pane.title)
+        .toolbar {
+            SidebarToggle(isNarrow: $isNarrow)
+            RecorderToolbar(engine: engine)
+        }
+        .modifier(SoftToolbarEdge())
         .onChange(of: pane) { _, new in
-            if let new { engine.settings.selectedPane = new.rawValue }
+            if engine.settings.selectedPane != new.rawValue { engine.settings.selectedPane = new.rawValue }
         }
         .onChange(of: engine.settings.selectedPane) { _, new in
             // The control channel and the menus choose a pane this way too.
@@ -77,45 +84,9 @@ struct MainWindowView: View {
         }
     }
 
-    // Rows are tagged rather than linked. `NavigationLink` inside a selectable list
-    // has nothing to navigate to here, and once drew an empty sidebar.
-    private var sidebar: some View {
-        List(selection: $pane) {
-            Section {
-                row(.today).badge(due)
-                row(.meetings)
-                row(.promises)
-                row(.ask)
-            }
-            Section {
-                Label { Text("Live") } icon: {
-                    Image(systemName: "waveform").foregroundStyle(engine.state.isActive || pane == .live ? Palette.ink : Palette.quiet).symbolEffect(.variableColor.iterative, isActive: engine.state == .recording)
-                }
-                .badge(engine.state.isActive ? Text("On") : nil)
-                .tag(Pane.live)
-                row(.settings)
-            }
-        }
-        // The same ground as the page, and not the system's own grey beside it.
-        .scrollContentBackground(.hidden)
-        .background(Palette.ground.opacity(0.75))
-        .safeAreaInset(edge: .bottom) { ThinkingStatus() }
-    }
-
-    /// The picture is given its own ink. A sidebar otherwise takes the Mac's accent colour,
-    /// whatever the window is tinted.
-    private func row(_ pane: Pane) -> some View {
-        Label { Text(pane.title) } icon: { Image(systemName: pane.systemImage).foregroundStyle(self.pane == pane ? Palette.ink : Palette.quiet) }.tag(pane)
-    }
-
-    private var due: Int {
-        let today = TodayModel.make(promises: assistant.promises, hasInsights: true, unread: 0)
-        return today.overdue.count + today.dueToday.count
-    }
-
     @ViewBuilder
     private var detail: some View {
-        switch pane ?? .today {
+        switch pane {
         case .today: TodayPane()
         case .meetings: MeetingsPane()
         case .promises: PromisesPane()
@@ -162,7 +133,7 @@ struct ThinkingStatus: View {
                 Text(text).font(.system(size: 11)).foregroundStyle(Palette.quiet).lineLimit(2)
                 if case .reading(_, let fraction, _) = assistant.thinking.status { ProgressView(value: fraction).controlSize(.small) }
             }
-            .padding(.horizontal, Space.large).padding(.bottom, Space.medium)
+            .padding(.horizontal, Space.medium).padding(.bottom, Space.small)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
         }
@@ -174,6 +145,23 @@ struct ThinkingStatus: View {
         case .waitingForPower: "Meetings will be read when this Mac is charging."
         case .unavailable: "Meetings are waiting. See Settings, Intelligence."
         case .idle, .failed: nil
+        }
+    }
+}
+
+/// On the sidebar's own glass, and so without a piece of glass of its own.
+@MainActor
+struct SidebarToggle: ToolbarContent {
+    @Binding var isNarrow: Bool
+
+    var body: some ToolbarContent {
+        if #available(macOS 26, *) { item.sharedBackgroundVisibility(.hidden) } else { item }
+    }
+
+    private var item: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button(isNarrow ? "Show Names" : "Show Only Pictures", systemImage: "sidebar.left") { withAnimation(.snappy(duration: 0.28)) { isNarrow.toggle() } }
+                .help(isNarrow ? "Show the names of the pages" : "Make the sidebar narrow")
         }
     }
 }

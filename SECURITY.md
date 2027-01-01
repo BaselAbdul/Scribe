@@ -19,5 +19,5 @@ make Scribe do something, and files written where they should not be.
 **Checking a download.** Each release lists the SHA-256 of its files:
 
 ```bash
-shasum -a 256 ~/Downloads/Scribe-1.0.1.dmg
+shasum -a 256 ~/Downloads/Scribe-1.0.2.dmg
 ```

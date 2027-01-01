@@ -123,8 +123,9 @@ final class Assistant {
         loading = Task { [weak self] in
             let found = await Task.detached(priority: .userInitiated) { store.loadAll(ids) }.value
             guard let self, !Task.isCancelled else { return }
-            for one in found { self.insights[one.sessionID] = one }
-            self.hasLoaded = self.engine.hasReadSessionsFolder
+            // In one go, or every page is drawn again for each of them.
+            if !found.isEmpty { self.insights.merge(found.map { ($0.sessionID, $0) }) { $1 } }
+            if self.hasLoaded != self.engine.hasReadSessionsFolder { self.hasLoaded = self.engine.hasReadSessionsFolder }
             self.rebuild()
             self.putIntoEnglish()
         }
@@ -136,7 +137,8 @@ final class Assistant {
         let meetings = engine.sessions.compactMap { session in
             insights[session.id].map { LedgerMeeting(id: session.id, title: session.title, date: session.createdAt, people: session.people ?? [], insights: $0) }
         }
-        promises = PromiseLedger.build(from: meetings, apart: memory.apart)
+        let now = PromiseLedger.build(from: meetings, apart: memory.apart)
+        if now != promises { promises = now }
     }
 
     // MARK: Meetings
@@ -198,7 +200,7 @@ final class Assistant {
         memory.answered.subtract(found)
         voices.forgetMeeting(id)
         if FileManager.default.fileExists(atPath: voicesURL.path) { voices.save(to: voicesURL) }
-        Task { [engine] in _ = engine.searchIndex }
+        Task { [engine] in await engine.refreshSearchIndex() }
         activityVersion += 1
         insights[id] = nil
         // Deleted here means gone from what Claude and ChatGPT can read, too.
@@ -378,7 +380,8 @@ final class Assistant {
 
     func ask(_ question: String, only id: UUID? = nil) async throws -> Answer {
         guard !isBusy, !engine.state.isActive else { throw MindError.recording }
-        let index = engine.searchIndex, known = Array(insights.values), model = model, name = "ask"
+        let index = await engine.currentSearchIndex(), known = Array(insights.values), model = model, name = "ask"
+        guard !isBusy, !engine.state.isActive else { throw MindError.recording }
         let asking = Task.detached(priority: .userInitiated) { try await AskEngine(model: model).ask(question, index: index, insights: known, only: id) }
         // Kept where a recording can find it, and passed on when Stop is pressed.
         let watch = Task { await withTaskCancellationHandler { _ = await asking.result } onCancel: { asking.cancel() } }

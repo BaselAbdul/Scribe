@@ -23,7 +23,7 @@ struct TodayPane: View {
     var body: some View {
         let model = model
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.wide) {
+            LazyVStack(alignment: .leading, spacing: Space.wide) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide))).quiet()
                     Text(engine.sessions.isEmpty && engine.hasReadSessionsFolder ? "Record your first meeting" : model.headline).headline()
@@ -244,7 +244,7 @@ struct PromisesPane: View {
     var body: some View {
         let shown = on(shelf)
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.wide) {
+            LazyVStack(alignment: .leading, spacing: Space.wide) {
                 Text(headline).headline().accessibilityAddTraits(.isHeader)
                 Picker("Show", selection: $shelf) {
                     ForEach(Shelf.allCases) { shelf in Text(on(shelf).isEmpty ? shelf.rawValue : "\(shelf.rawValue) (\(on(shelf).count))").tag(shelf) }

@@ -25,10 +25,16 @@ struct MeetingPage: View {
     /// What the unclear moments depend on. They are worked out from files, and so not each
     /// time something on the page is drawn.
     private struct MomentsKey: Hashable { var id: UUID, words: String, read: Date?, findings: Int }
-    private var momentsKey: MomentsKey { .init(id: session.id, words: TranscriptIndex.fingerprint(of: session.transcript), read: insights?.createdAt, findings: insights?.insights.count ?? 0) }
+    private var momentsKey: MomentsKey { .init(id: session.id, words: words, read: insights?.createdAt, findings: insights?.insights.count ?? 0) }
 
     private var insights: MeetingInsights? { assistant.insights[session.id] }
-    private var model: MeetingPageModel { MeetingPageModel.make(session: session, insights: insights, stage: assistant.stage(of: session.id)) }
+    private var words: String { knownWords(session.transcript) { TranscriptIndex.fingerprint(of: $0) } }
+    private var model: MeetingPageModel {
+        knownModel(ModelKey(session: session, insights: insights, stage: assistant.stage(of: session.id))) { MeetingPageModel.make(session: $0.session, insights: $0.insights, stage: $0.stage, fingerprint: words) }
+    }
+    private struct ModelKey: Equatable { var session: Session, insights: MeetingInsights?, stage: MeetingPageModel.Stage? }
+    @State private var knownWords = Remembered<[TranscriptSegment], String>()
+    @State private var knownModel = Remembered<ModelKey, MeetingPageModel>()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -103,7 +109,8 @@ struct MeetingPage: View {
 
     private var summary: some View {
         let model = model
-        return VStack(alignment: .leading, spacing: Space.large) {
+        // Lazy: a long meeting has dozens of findings, and only the first few are on the screen.
+        return LazyVStack(alignment: .leading, spacing: Space.large) {
             stageCard(model)
             if !model.brief.isEmpty {
                 BriefCard(lines: model.brief, note: "Written on this Mac from \(insights?.insights.count ?? 0) findings, each checked against what was said. Play the line before you rely on it.",

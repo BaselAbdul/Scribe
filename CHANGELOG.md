@@ -1,5 +1,16 @@
 # What changed
 
+## 1.0.2, 1 January 2027
+
+- **Mac:** a click on **Today** opens it. Before, that one row of the sidebar could not be
+  clicked at all.
+- **Mac:** much faster with a long list of meetings. In our test with 103 meetings, Ask opens in
+  85 milliseconds and not 590, and the longest meeting in 75 and not 260. The search is now
+  brought up to date in the background, so the window never waits for it.
+- **Mac:** a new sidebar. It is a pane of glass that floats over the window, and it can be made
+  narrow. The list of meetings is glass too.
+- **iPhone:** a search no longer holds up the typing.
+
 ## 1.0.1, 1 January 2027
 
 - **Mac:** a meeting can be deleted at the very moment something about it is being saved. Before,

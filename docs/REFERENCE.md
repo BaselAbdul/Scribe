@@ -121,8 +121,9 @@ well: "by Friday" becomes a date, and "kal", which can mean yesterday or tomorro
 shown with "day not clear".
 
 **A rim of colour means the AI on your Mac wrote it**, or that you can ask it something
-there. Everything else in Scribe is in the colours of its logo, so the two are never
-confused.
+there. Everything else on a page is in the colours of its logo, so the two are never
+confused. The sidebar splits a little light at its edge as well, because it is a pane of
+glass and not because anybody wrote it.
 
 **The summary is in English, all of it**, whatever was spoken. A line said in Urdu or
 Hindi is shown translated, and the button plays it as it was said. The words themselves,
@@ -237,7 +238,8 @@ not quit it: the menu bar item stays, and that is where you start and stop
 recordings during a meeting without leaving the call window. Opening Scribe
 again from the Dock or Spotlight brings the window back.
 
-The main window has a sidebar: Today, Meetings, Promises, Ask, Live and Settings.
+The main window has a floating glass sidebar: Today, Meetings, Promises, Ask, Live and
+Settings. The button at its top makes it narrow, with only the pictures.
 Settings also open in a window of their own with ⌘, and the two are the same thing: a
 list of panes named Intelligence, Audio, Recording, Always Listening, Finding Meetings,
 Screen, Transcription, Vocabulary, ChatGPT, Storage and Permissions. They are written

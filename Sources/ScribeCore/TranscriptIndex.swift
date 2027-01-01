@@ -176,21 +176,37 @@ public struct TranscriptIndex: Sendable, Codable, Equatable {
     /// launch saw every recording as changed and rebuilt the whole index.
     public static func fingerprint(of segments: [TranscriptSegment],
                                    screenText: [ScreenTextEntry] = []) -> String {
-        var content = ""
-        for segment in segments {
-            content += segment.text + "\u{1F}" + stamp(segment.startMediaTime) + "\u{1E}"
+        // Straight into bytes. Made from strings, this took three quarters of the time that it
+        // took to open a page. What comes out is on disk in every library and may not change.
+        var content: [UInt8] = []
+        content.reserveCapacity(segments.reduce(0) { $0 + $1.text.utf8.count + 14 })
+        func add(_ text: String, _ time: TimeInterval) {
+            content.append(contentsOf: text.utf8)
+            content.append(0x1F)
+            stamp(time, into: &content)
+            content.append(0x1E)
         }
-        for entry in screenText {
-            content += entry.text + "\u{1F}" + stamp(entry.mediaTime) + "\u{1E}"
-        }
-        let digest = SHA256.hash(data: Data(content.utf8)).prefix(8)
+        for segment in segments { add(segment.text, segment.startMediaTime) }
+        for entry in screenText { add(entry.text, entry.mediaTime) }
+        let digest = SHA256.hash(data: content).prefix(8)
             .map { String(format: "%02x", $0) }.joined()
         return "\(segments.count)-\(screenText.count)-\(digest)"
     }
 
     /// A time spelled the same way every time, whatever the locale.
-    private static func stamp(_ time: TimeInterval) -> String {
-        String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), time)
+    private static func stamp(_ time: TimeInterval, into content: inout [UInt8]) {
+        // Exactly half a thousandth is rounded in another way by C than by Foundation, which
+        // made every fingerprint there is.
+        let thousandths = abs(time) * 1_000, half = thousandths - thousandths.rounded(.down) - 0.5
+        guard time.isFinite, abs(half) > 1e-4 else {
+            content.append(contentsOf: String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), time).utf8)
+            return
+        }
+        withUnsafeTemporaryAllocation(of: CChar.self, capacity: 400) { space in
+            let count = withVaList([time]) { vsnprintf(space.baseAddress, space.count, "%.3f", $0) }
+            // A point, whatever a library in this process may have told C about the country.
+            for index in 0..<max(0, min(Int(count), space.count - 1)) { content.append(space[index] == 0x2C ? 0x2E : UInt8(bitPattern: space[index])) }
+        }
     }
 
     /// Everything about a session that is worth indexing.
@@ -413,13 +429,16 @@ public struct TranscriptIndexStore: Sendable {
         guard let data = try? Data(contentsOf: url) else { return TranscriptIndex() }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let index = try? decoder.decode(TranscriptIndex.self, from: data),
-              index.formatVersion == TranscriptIndex.formatVersion
-        else {
-            log.notice("transcript index unreadable or outdated; rebuilding")
-            return TranscriptIndex()
+        do {
+            let index = try decoder.decode(TranscriptIndex.self, from: data)
+            if index.formatVersion == TranscriptIndex.formatVersion { return index }
+            log.notice("transcript index is of version \(index.formatVersion, privacy: .public) and not \(TranscriptIndex.formatVersion, privacy: .public); making it again")
+        } catch {
+            // Says where, and never what was there.
+            let place = switch error { case DecodingError.dataCorrupted(let c), DecodingError.keyNotFound(_, let c), DecodingError.typeMismatch(_, let c), DecodingError.valueNotFound(_, let c): c.codingPath.suffix(2).map(\.stringValue).joined(separator: "."); default: "?" }
+            log.error("transcript index of \(data.count, privacy: .public) bytes cannot be read, at \(place, privacy: .public): \(String(describing: type(of: error)), privacy: .public); making it again")
         }
-        return index
+        return TranscriptIndex()
     }
 
     public func save(_ index: TranscriptIndex) {

@@ -53,12 +53,12 @@ public struct MeetingPageModel: Sendable, Equatable {
     public var alsoDiscussed: [String]
     public var coverage: [CoverageSpan]
 
-    public static func make(session: Session, insights: MeetingInsights?, stage: Stage?) -> MeetingPageModel {
+    public static func make(session: Session, insights: MeetingInsights?, stage: Stage?, fingerprint: String? = nil) -> MeetingPageModel {
         let hasText = session.transcript.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         guard let insights else {
             return MeetingPageModel(stage: stage ?? (hasText ? .notRead : .noTranscript), brief: [], sections: [], alsoDiscussed: [], coverage: [])
         }
-        let isCurrent = insights.transcriptFingerprint == TranscriptIndex.fingerprint(of: session.transcript)
+        let isCurrent = insights.transcriptFingerprint == fingerprint ?? TranscriptIndex.fingerprint(of: session.transcript)
         let people = session.people ?? []
         let isMine: (Insight) -> Bool = { insight in people.first { $0.id == insight.ownerID }?.isUser == true || insight.ownerID == SessionPerson.userID }
         let groups: [(String, String, (Insight) -> Bool)] = [

@@ -47,14 +47,17 @@ struct AskPane: View {
             .padding(Space.huge)
             .frame(maxWidth: .infinity)
         }
-        .onAppear { isTyping = true; engine.refreshSearchIndex() }
+        .onAppear { isTyping = true }
+        .task { await engine.refreshSearchIndex() }
         .task(id: text) {
             // A pause in the typing, so that a long library is not searched for every
             // letter of a word.
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            hits = query.count >= 2 ? engine.searchTranscripts(query).filter { only == nil || $0.sessionID == only } : []
+            let found = query.count >= 2 ? await engine.searchTranscripts(query).filter { only == nil || $0.sessionID == only } : []
+            guard !Task.isCancelled else { return }
+            if found != hits { hits = found }
         }
     }
 

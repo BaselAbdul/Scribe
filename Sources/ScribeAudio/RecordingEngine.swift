@@ -79,7 +79,10 @@ public final class RecordingEngine {
         didSet { updateDeepTranscriptHold() }
     }
     public private(set) var currentSession: Session?
-    public private(set) var sessions: [Session] = []
+    public private(set) var sessions: [Session] = [] { didSet { sessionsVersion &+= 1 } }
+    /// Goes up with every change, so that nobody has to compare a whole library to find out
+    /// whether there was one.
+    @ObservationIgnored private var sessionsVersion = 0
 
     /// 0...1, suitable for a level meter. RMS, not peak, so it looks like a
     /// level meter rather than a strobe.
@@ -323,10 +326,14 @@ public final class RecordingEngine {
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     #endif
 
+    /// - Parameter support: where to keep what can be made again. Given by anything that is not
+    ///   the real app, or it would write over what belongs to the user.
     public init(settings: Settings = .shared,
-                store: SessionStore = SessionStore()) {
+                store: SessionStore = SessionStore(),
+                support: URL? = nil) {
         self.settings = settings
         self.store = store
+        transcriptIndexStore = TranscriptIndexStore(url: support?.appendingPathComponent("transcript-index.json"))
         self.transcription = TranscriptionCoordinator(settings: settings)
         self.permissions = Permissions()
         self.diskGuard = DiskGuard(directory: store.root,
@@ -457,25 +464,32 @@ public final class RecordingEngine {
     public func reloadSessions() {
         guard !isReloadingSessions else { return }
         isReloadingSessions = true
-        let store = self.store
+        let store = self.store, before = sessions, version = sessionsVersion
         let startedAt = Date()
         Task { [weak self] in
-            let loaded = await Task.detached(priority: .userInitiated) {
-                store.loadAll()
+            let (loaded, isSame) = await Task.detached(priority: .userInitiated) {
+                let loaded = store.loadAll(), known = Set(loaded.map(\.id))
+                return (loaded, loaded == before.filter { known.contains($0.id) })
             }.value
             guard let self else { return }
             self.isReloadingSessions = false
-            self.hasReadSessionsFolder = true
-            // Anything that appeared while the read was in flight was written
-            // after the listing was taken, so it survives it.
-            let known = Set(loaded.map(\.id))
-            let newer = self.sessions.filter { !known.contains($0.id) }
-            self.sessions = loaded
-            for session in newer { self.upsert(session) }
-            self.onRead()
+            let isFirst = !self.hasReadSessionsFolder
+            if isFirst { self.hasReadSessionsFolder = true }
+            // Every page that shows a meeting is drawn again when this list is replaced, so
+            // it is not replaced with the same one. That was done at each visit to Meetings.
+            let isChanged = isFirst || !isSame || version != self.sessionsVersion
+            if isChanged {
+                // Anything that appeared while the read was in flight was written
+                // after the listing was taken, so it survives it.
+                let known = Set(loaded.map(\.id))
+                let newer = self.sessions.filter { !known.contains($0.id) }
+                self.sessions = newer.isEmpty ? loaded : (loaded + newer).sorted { $0.createdAt > $1.createdAt }
+                self.onRead()
+            }
             self.log.notice("""
                 reloadSessions: \(self.sessions.count, privacy: .public) session(s) in \
-                \(String(format: "%.2f", Date().timeIntervalSince(startedAt)), privacy: .public)s
+                \(String(format: "%.2f", Date().timeIntervalSince(startedAt)), privacy: .public)s, \
+                \(isChanged ? "changed" : "the same", privacy: .public)
                 """)
         }
     }
@@ -1579,8 +1593,10 @@ public final class RecordingEngine {
     // MARK: Search
 
     private var transcriptIndex = TranscriptIndex()
-    private let transcriptIndexStore = TranscriptIndexStore()
-    private var hasLoadedIndex = false
+    @ObservationIgnored private let transcriptIndexStore: TranscriptIndexStore
+    /// The `sessionsVersion` that is in the index. `nil` until it has been read from disk.
+    @ObservationIgnored private var indexedVersion: Int?
+    @ObservationIgnored private var indexing: Task<Void, Never>?
 
     /// How much text is searchable, for the search pane to say so plainly.
     public var searchIndexSummary: (sessions: Int, lines: Int) {
@@ -1592,30 +1608,42 @@ public final class RecordingEngine {
     /// Takes no file-system pass of its own and never touches a recording:
     /// `sessions` has been loaded anyway, and only the transcripts inside it
     /// are read. That is what keeps search away from the evicted audio.
-    public func refreshSearchIndex() {
-        if !hasLoadedIndex {
-            transcriptIndex = transcriptIndexStore.load()
-            hasLoadedIndex = true
+    ///
+    /// Away from the main thread, all of it. For a library of a hundred meetings this is
+    /// half a second of reading, hashing and writing, and it used to be half a second in
+    /// which the window did not answer.
+    public func refreshSearchIndex() async {
+        // One after another, so that two of them never start from the same old index.
+        let before = indexing
+        let work = Task { [weak self] in
+            await before?.value
+            guard let self, self.indexedVersion != self.sessionsVersion else { return }
+            let sessions = self.sessions, version = self.sessionsVersion, store = self.transcriptIndexStore
+            let known = self.indexedVersion == nil ? nil : self.transcriptIndex
+            let (index, changed) = await Task.detached(priority: .userInitiated) {
+                var index = known ?? store.load()
+                let changed = index.rebuild(from: sessions)
+                if changed > 0 { store.save(index) }
+                return (index, changed)
+            }.value
+            self.indexedVersion = version
+            guard changed > 0 || known == nil else { return }
+            self.transcriptIndex = index
+            if changed > 0 { self.log.notice("transcript index updated: \(changed, privacy: .public) session(s) changed") }
         }
-        let changed = transcriptIndex.rebuild(from: sessions)
-        guard changed > 0 else { return }
-        let index = transcriptIndex
-        let store = transcriptIndexStore
-        // Written off the main thread: the pane that triggers this is the one
-        // the user is typing into.
-        Task.detached(priority: .utility) { store.save(index) }
-        log.notice("transcript index updated: \(changed, privacy: .public) session(s) changed")
+        indexing = work
+        await work.value
     }
 
     /// Everything searchable, brought up to date.
-    public var searchIndex: TranscriptIndex {
-        refreshSearchIndex()
+    public func currentSearchIndex() async -> TranscriptIndex {
+        await refreshSearchIndex()
         return transcriptIndex
     }
 
-    public func searchTranscripts(_ query: String) -> [TranscriptSearchHit] {
-        refreshSearchIndex()
-        return transcriptIndex.search(query)
+    public func searchTranscripts(_ query: String) async -> [TranscriptSearchHit] {
+        let index = await currentSearchIndex()
+        return await Task.detached(priority: .userInitiated) { index.search(query) }.value
     }
 
     /// The transcript around a hit, for reading it without leaving the results.

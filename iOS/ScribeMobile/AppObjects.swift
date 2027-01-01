@@ -30,7 +30,7 @@ enum AppObjects {
             let store = SessionStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("Invented"))
             try? FileManager.default.removeItem(at: store.root)
             _ = try? Invented.fill(store)
-            return RecordingEngine(store: store)
+            return RecordingEngine(store: store, support: store.root)
         }
         #endif
         return RecordingEngine()

@@ -28,6 +28,8 @@ struct RecordingsTab: View {
     @State private var selection = Set<UUID>()
     @State private var isConfirmingBulkDelete = false
     @State private var query = ""
+    @State private var hits: [TranscriptSearchHit] = []
+    @State private var searched: String?
     /// The system document picker, and the sheet that runs the import the
     /// picker's result feeds. Two separate presentations on purpose: the
     /// picker is the system's and cannot host progress, and an import of a
@@ -271,9 +273,10 @@ struct RecordingsTab: View {
     /// the cheaper thing to read on either.
     @ViewBuilder
     private var searchResults: some View {
-        let hits = engine.searchTranscripts(query)
+        Group {
         if hits.isEmpty {
-            ContentUnavailableView.search(text: query)
+            // Not "no results" while it is still looking.
+            if searched == query { ContentUnavailableView.search(text: query) } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
         } else {
             List {
                 Section {
@@ -292,6 +295,16 @@ struct RecordingsTab: View {
                          + "Only transcribed recordings can be searched.")
                 }
             }
+        }
+        }
+        // Away from the main thread, and after a pause in the typing.
+        .task(id: query) {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            let found = await engine.searchTranscripts(query)
+            guard !Task.isCancelled else { return }
+            hits = found
+            searched = query
         }
     }
 

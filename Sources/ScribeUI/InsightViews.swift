@@ -132,10 +132,7 @@ public struct InsightRow: View {
 
     private var facts: some View {
         // Beside each other when they fit, under each other when they do not.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.medium) { owner; when }
-            VStack(alignment: .leading, spacing: 4) { owner; when }
-        }
+        SideBySide { owner; when }
         .font(TextSize.small).foregroundStyle(Palette.quiet)
     }
 
@@ -369,10 +366,7 @@ public struct PromiseRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(promise.text).font(TextSize.strongFinding).lineSpacing(3).strikethrough(isDone)
                     .foregroundStyle(isDone ? .secondary : .primary).fixedSize(horizontal: false, vertical: true)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.medium) { facts }
-                    VStack(alignment: .leading, spacing: 4) { facts }
-                }
+                SideBySide { facts }
                 .font(TextSize.small).foregroundStyle(Palette.quiet)
                 if let proof = promise.proofs.first { ProofLine(proof.evidence, actions: actions) }
                 if let done = promise.maybeDone, !isDone {

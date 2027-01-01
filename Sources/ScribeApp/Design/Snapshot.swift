@@ -41,7 +41,7 @@ enum Snapshot {
         let store = SessionStore(root: root.appendingPathComponent("Library")), ids = try Invented.fill(store)
         let arguments = CommandLine.arguments, wanted = arguments.drop { $0 != "--snapshots" }.dropFirst(2)
 
-        let engine = RecordingEngine(settings: Settings(defaults: defaults), store: store)
+        let engine = RecordingEngine(settings: Settings(defaults: defaults), store: store, support: root.appendingPathComponent("Support"))
         let assistant = Assistant(engine: engine, model: Quiet(), folder: root.appendingPathComponent("Support"))
         engine.reloadSessions()
         for _ in 0..<100 where !engine.hasReadSessionsFolder { try await Task.sleep(for: .milliseconds(20)) }
@@ -56,7 +56,7 @@ enum Snapshot {
             ("tall", "meetings", ids[0], CGSize(width: 1000, height: 1900)), ("transcript", "meetings", ids[0], CGSize(width: 1120, height: 1100)),
         ]
         // A Mac that Scribe was installed on a minute ago: no meetings and no models.
-        let bare = RecordingEngine(settings: Settings(defaults: UserDefaults(suiteName: "com.scribe.snapshots.first")!), store: SessionStore(root: root.appendingPathComponent("Empty")))
+        let bare = RecordingEngine(settings: Settings(defaults: UserDefaults(suiteName: "com.scribe.snapshots.first")!), store: SessionStore(root: root.appendingPathComponent("Empty")), support: root.appendingPathComponent("EmptySupport"))
         let newcomer = Assistant(engine: bare, model: Absent(), folder: root.appendingPathComponent("EmptySupport"))
         bare.settings.selectedPane = "today"
         bare.reloadSessions()
@@ -113,7 +113,7 @@ enum Snapshot {
 
     /// Asks the window server for the window as it is on the screen, which is the only
     /// place where glass exists. An app may always look at its own windows.
-    private static func save(_ window: NSWindow, to url: URL) throws {
+    static func save(_ window: NSWindow, to url: URL) throws {
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
               let image = unsafeBitCast(symbol, to: Capture.self)(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue(),
@@ -127,7 +127,7 @@ enum Snapshot {
 
     /// Looks like the window being used, without taking the keyboard from whatever
     /// the user is really doing.
-    private final class InUse: NSWindow {
+    final class InUse: NSWindow {
         override var isKeyWindow: Bool { true }
         override var isMainWindow: Bool { true }
     }
@@ -140,7 +140,7 @@ enum Snapshot {
     }
 
     /// Never thinks, so that nothing is waiting for a model.
-    private struct Quiet: ThinkingModel {
+    struct Quiet: ThinkingModel {
         let id = "quiet"
         func reply(system: String, user: String, schema: String, window: Int) async throws -> Data { throw MindError.badReply }
     }
