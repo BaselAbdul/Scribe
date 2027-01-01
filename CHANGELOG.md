@@ -1,5 +1,11 @@
 # What changed
 
+## 1.0.3, 1 January 2027
+
+- **Mac:** the sidebar is clear glass, without any colour. Coloured light now means AI and
+  nothing else, everywhere in Scribe, on the iPhone too.
+- **Mac:** the narrow sidebar has larger icons, in the middle.
+
 ## 1.0.2, 1 January 2027
 
 - **Mac:** a click on **Today** opens it. Before, that one row of the sidebar could not be

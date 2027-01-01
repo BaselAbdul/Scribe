@@ -83,7 +83,7 @@ struct MeetingScreen: View {
                 Text("It is still on this iPhone. Send it again if you want your Mac to read it.").font(.subheadline).foregroundStyle(Palette.quiet)
                 Button("Send Again") { mac.sendAgain(session.id) }.buttonStyle(.ink).disabled(mac.isWorking)
             }
-            .card(isUnderstood: true)
+            .card()
         } else {
             VStack(alignment: .leading, spacing: Space.medium) {
                 Label(mac.isOnMac(session.id) ? "Your Mac has this and is working on it" : "Not on your Mac yet", systemImage: "macbook.and.iphone").font(.body.weight(.medium))
@@ -91,7 +91,8 @@ struct MeetingScreen: View {
                 Button(mac.isOnMac(session.id) ? "Check Now" : "Send Now") { mac.sync(isAsked: true) }.buttonStyle(.ink).disabled(mac.isWorking)
                 if case .failed(let why) = mac.status { Text(why).font(.footnote).foregroundStyle(Palette.attention) }
             }
-            .card(isUnderstood: true)
+            // Colour only while the model on the Mac is at work on it.
+            .card(isUnderstood: mac.isOnMac(session.id))
         }
     }
 

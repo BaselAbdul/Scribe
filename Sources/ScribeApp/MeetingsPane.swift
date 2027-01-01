@@ -190,7 +190,7 @@ struct MeetingRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8).padding(.horizontal, 12)
         .background {
-            if isChosen { GlassLens(radius: 12, strength: 0) } else if isUnder { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.line.opacity(0.06)) }
+            if isChosen { GlassLens(radius: 12) } else if isUnder { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.line.opacity(0.06)) }
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: choose)

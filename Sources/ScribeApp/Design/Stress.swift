@@ -133,18 +133,25 @@ enum Stress {
         let people = [SessionPerson(id: "you", isUser: true), SessionPerson(id: "speaker-1", name: "Rishi"), SessionPerson(id: "speaker-2")]
         var longest = UUID()
         for index in 0..<100 {
-            let count = index == 1 ? 3_300 : index == 2 ? 1_900 : 60 + (index * 37) % 360
-            var session = Session(title: "Meeting \(index + 1) about the plan", createdAt: Date().addingTimeInterval(Double(-index) * 40_000 - 9_000), duration: Double(count) * 3.2,
-                                  tracks: [.init(source: .microphone, fileName: "mic.m4a", duration: Double(count) * 3.2, sampleRate: 48_000, channelCount: 1, byteCount: 9_000_000, segmentCount: 1)],
-                                  transcript: (0..<count).map { n in TranscriptSegment(text: said[(n + index) % said.count], startMediaTime: Double(n) * 3.2, endMediaTime: Double(n) * 3.2 + 3, source: n % 3 == 0 ? .microphone : .systemAudio, speakerID: people[n % 3].id, certainty: .likely) })
+            let count = index == 1 ? 3_300 : index == 2 ? 1_900 : 60 + (index * 37) % 360, length = Double(count) * 3.2
+            // One thing at a time: as a single expression this was too much for the compiler on
+            // a slower machine.
+            let lines: [TranscriptSegment] = (0..<count).map { (n: Int) -> TranscriptSegment in
+                let start = Double(n) * 3.2, source: AudioSource = n % 3 == 0 ? .microphone : .systemAudio
+                return TranscriptSegment(text: said[(n + index) % said.count], startMediaTime: start, endMediaTime: start + 3, source: source, speakerID: people[n % 3].id, certainty: .likely)
+            }
+            let track = Session.Track(source: .microphone, fileName: "mic.m4a", duration: length, sampleRate: 48_000, channelCount: 1, byteCount: 9_000_000, segmentCount: 1)
+            let created = Date().addingTimeInterval(-Double(index) * 40_000 - 9_000)
+            var session = Session(title: "Meeting \(index + 1) about the plan", createdAt: created, duration: length, tracks: [track], transcript: lines)
             session.people = people
             try store.save(session)
             if index == 1 || index == 2 {
                 if index == 1 { longest = session.id }
-                let found = (0..<50).map { n in
-                    let line = session.transcript[(n * 31) % count]
-                    return Insight(kind: [.commitment, .decision, .openQuestion, .keyFact][n % 4], text: "Something number \(n) that somebody said about the plan in meeting \(index)", ownerID: n % 8 == 0 ? "you" : "speaker-1",
-                                   evidence: [Evidence(lineIDs: [line.id], quote: line.text, start: line.startMediaTime, end: line.endMediaTime, origin: .speech)])
+                let kinds: [InsightKind] = [.commitment, .decision, .openQuestion, .keyFact]
+                let found: [Insight] = (0..<50).map { (n: Int) -> Insight in
+                    let line = session.transcript[(n * 31) % count], owner = n % 8 == 0 ? "you" : "speaker-1"
+                    let proof = Evidence(lineIDs: [line.id], quote: line.text, start: line.startMediaTime, end: line.endMediaTime, origin: .speech)
+                    return Insight(kind: kinds[n % 4], text: "Something number \(n) that somebody said about the plan in meeting \(index)", ownerID: owner, evidence: [proof])
                 }
                 try InsightStore(store: store).save(MeetingInsights(sessionID: session.id, transcriptFingerprint: TranscriptIndex.fingerprint(of: session.transcript), modelID: "x", brief: [BriefLine(text: "They talked about the plan.", insightIDs: [])], insights: found, coverage: []))
             }

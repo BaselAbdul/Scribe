@@ -46,7 +46,7 @@ struct GlassSidebar: View {
         .padding(.top, 56).padding(.horizontal, 9).padding(.bottom, 9)
         .frame(width: isNarrow ? Self.narrow : Self.wide, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .prismGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .floatingPane(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding([.leading, .vertical], Self.gap)
         .accessibilityElement(children: .contain).accessibilityLabel("Pages")
     }
@@ -93,7 +93,7 @@ private struct SidebarRow: View {
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 11) {
-                Image(systemName: pane.systemImage).font(.system(size: 15, weight: isChosen ? .semibold : .medium)).frame(width: 24)
+                Image(systemName: pane.systemImage).font(.system(size: isNarrow ? 18 : 15, weight: isChosen ? .semibold : .medium)).frame(width: 24)
                     .symbolEffect(.variableColor.iterative, isActive: isListening)
                     .overlay(alignment: .topTrailing) { if isNarrow, mark != nil { Circle().fill(Palette.ink).frame(width: 7, height: 7).offset(x: 4, y: -3) } }
                 if !isNarrow {
@@ -107,7 +107,7 @@ private struct SidebarRow: View {
                 }
             }
             .foregroundStyle(isChosen || isUnder ? Palette.ink : Palette.quiet)
-            .padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .leading).frame(height: GlassSidebar.rowHeight)
+            .padding(.horizontal, isNarrow ? 0 : 12).frame(maxWidth: .infinity, alignment: isNarrow ? .center : .leading).frame(height: GlassSidebar.rowHeight)
             .background {
                 if isUnder, !isChosen { RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Palette.line.opacity(0.07)) }
             }

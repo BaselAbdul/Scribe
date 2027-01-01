@@ -53,6 +53,7 @@ enum Snapshot {
             ("unread", "meetings", ids[2], CGSize(width: 1120, height: 740)), ("promises", "promises", nil, CGSize(width: 1120, height: 740)),
             ("ask", "ask", nil, CGSize(width: 1120, height: 740)), ("live", "live", nil, CGSize(width: 1120, height: 740)),
             ("settings", "settings", nil, CGSize(width: 1120, height: 860)), ("small", "meetings", ids[0], CGSize(width: 860, height: 540)),
+            ("icons", "today", nil, CGSize(width: 1120, height: 740)), ("icons-meeting", "meetings", ids[0], CGSize(width: 1120, height: 740)),
             ("tall", "meetings", ids[0], CGSize(width: 1000, height: 1900)), ("transcript", "meetings", ids[0], CGSize(width: 1120, height: 1100)),
         ]
         // A Mac that Scribe was installed on a minute ago: no meetings and no models.
@@ -92,13 +93,14 @@ enum Snapshot {
             }
             for (name, pane, id, size) in screens where wanted.isEmpty || wanted.contains(name) {
                 engine.settings.selectedPane = pane
+                defaults.set(name.hasPrefix("icons"), forKey: "sidebarIsNarrow")
                 engine.settings.settingsPane = "intelligence"
                 MeetingPage.firstSide = name == "transcript" ? .transcript : .summary
                 if let id { engine.revealSession(id) }
                 let window = InUse(contentRect: CGRect(origin: CGPoint(x: 80, y: 80), size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
                 window.appearance = NSAppearance(named: appearance)
-                let host = NSHostingController(rootView: MainWindowView(startingAt: pane).tint(Palette.ink).environment(engine).environment(assistant).environment(\.controlActiveState, .key))
+                let host = NSHostingController(rootView: MainWindowView(startingAt: pane).defaultAppStorage(defaults).tint(Palette.ink).environment(engine).environment(assistant).environment(\.controlActiveState, .key))
                 host.sceneBridgingOptions = .all
                 window.contentViewController = host
                 window.setContentSize(size)

@@ -45,7 +45,7 @@ struct MainWindowView: View {
         _pane = State(initialValue: Pane(rawValue: saved) ?? .today)
     }
 
-    /// Only the pictures, for somebody who wants the room.
+    /// Only the icons, for somebody who wants the room.
     @AppStorage("sidebarIsNarrow") private var isNarrow = false
 
     var body: some View {
@@ -160,8 +160,8 @@ struct SidebarToggle: ToolbarContent {
 
     private var item: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button(isNarrow ? "Show Names" : "Show Only Pictures", systemImage: "sidebar.left") { withAnimation(.snappy(duration: 0.28)) { isNarrow.toggle() } }
-                .help(isNarrow ? "Show the names of the pages" : "Make the sidebar narrow")
+            Button(isNarrow ? "Show Names" : "Show Only Icons", systemImage: "sidebar.left") { withAnimation(.snappy(duration: 0.28)) { isNarrow.toggle() } }
+                .help(isNarrow ? "Show the names of the pages" : "Show only the icons of the pages")
         }
     }
 }

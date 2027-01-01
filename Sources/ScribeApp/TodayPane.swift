@@ -204,7 +204,7 @@ struct FirstMeetingCard: View {
             step(3, "Come back in a few minutes", "What was decided, and what you promised, will be waiting here with the words that prove it.")
             Button("Record", systemImage: "record.circle") { engine.start() }.buttonStyle(.ink).controlSize(.large)
         }
-        .card(isUnderstood: true, padding: Space.wide)
+        .card(padding: Space.wide)
     }
 
     private func step(_ number: Int, _ title: String, _ detail: String) -> some View {
