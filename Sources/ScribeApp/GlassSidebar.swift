@@ -113,17 +113,9 @@ private struct SidebarRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(OnPress(action: choose))
+        .buttonStyle(.atOnce(choose))
         .onHover { isUnder = $0 }
         .help(isNarrow ? pane.title : "")
         .accessibilityLabel(pane.title).accessibilityValue(mark ?? "").accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-
-    /// Answers when it is pressed, as a list does, and not when it is let go.
-    private struct OnPress: ButtonStyle {
-        var action: () -> Void
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label.onChange(of: configuration.isPressed) { _, isPressed in if isPressed { action() } }
-        }
     }
 }

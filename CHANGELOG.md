@@ -1,5 +1,10 @@
 # What changed
 
+## 1.0.4, 1 January 2027
+
+- **Mac:** the settings are a row of glass tabs over the page, and no longer a second list beside
+  the sidebar. In a narrow window they show icons, with the name of the chosen one.
+
 ## 1.0.3, 1 January 2027
 
 - **Mac:** the sidebar is clear glass, without any colour. Coloured light now means AI and

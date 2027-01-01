@@ -52,7 +52,7 @@ enum Snapshot {
             ("today", "today", nil, CGSize(width: 1120, height: 860)), ("meeting", "meetings", ids[0], CGSize(width: 1180, height: 980)),
             ("unread", "meetings", ids[2], CGSize(width: 1120, height: 740)), ("promises", "promises", nil, CGSize(width: 1120, height: 740)),
             ("ask", "ask", nil, CGSize(width: 1120, height: 740)), ("live", "live", nil, CGSize(width: 1120, height: 740)),
-            ("settings", "settings", nil, CGSize(width: 1120, height: 860)), ("small", "meetings", ids[0], CGSize(width: 860, height: 540)),
+            ("settings", "settings", nil, CGSize(width: 1120, height: 860)), ("settings-1000", "settings", nil, CGSize(width: 1000, height: 530)), ("settings-small", "settings", nil, CGSize(width: 860, height: 540)), ("settings-long", "settings", nil, CGSize(width: 1000, height: 530)), ("small", "meetings", ids[0], CGSize(width: 860, height: 540)),
             ("icons", "today", nil, CGSize(width: 1120, height: 740)), ("icons-meeting", "meetings", ids[0], CGSize(width: 1120, height: 740)),
             ("tall", "meetings", ids[0], CGSize(width: 1000, height: 1900)), ("transcript", "meetings", ids[0], CGSize(width: 1120, height: 1100)),
         ]
@@ -79,7 +79,7 @@ enum Snapshot {
             window.orderOut(nil)
         }
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-            for (name, view) in [("menu", AnyView(MenuBarPanel(engine: engine, assistant: assistant).toggleStyle(.ink))), ("share", AnyView(ShareSheet(session: engine.sessions[0]))), ("review", AnyView(ReviewSheet(session: engine.sessions[0])))]
+            for (name, view) in [("menu", AnyView(MenuBarPanel(engine: engine, assistant: assistant).toggleStyle(.ink))), ("share", AnyView(ShareSheet(session: engine.sessions[0]))), ("review", AnyView(ReviewSheet(session: engine.sessions[0]))), ("settings-window", AnyView(SettingsView().toggleStyle(.ink).frame(width: 860, height: 600)))]
             where wanted.isEmpty || wanted.contains(name) {
                 let host = NSHostingController(rootView: view.tint(Palette.ink).environment(engine).environment(assistant).environment(\.controlActiveState, .key))
                 let window = InUse(contentViewController: host)
@@ -94,7 +94,7 @@ enum Snapshot {
             for (name, pane, id, size) in screens where wanted.isEmpty || wanted.contains(name) {
                 engine.settings.selectedPane = pane
                 defaults.set(name.hasPrefix("icons"), forKey: "sidebarIsNarrow")
-                engine.settings.settingsPane = "intelligence"
+                engine.settings.settingsPane = name == "settings-1000" ? "recording" : name == "settings-small" ? "meetings" : name == "settings-long" ? "listening" : "intelligence"
                 MeetingPage.firstSide = name == "transcript" ? .transcript : .summary
                 if let id { engine.revealSession(id) }
                 let window = InUse(contentRect: CGRect(origin: CGPoint(x: 80, y: 80), size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)

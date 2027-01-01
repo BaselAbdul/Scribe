@@ -1,15 +1,17 @@
 import ScribeAudio
 import ScribeCore
+import ScribeUI
 import SwiftUI
 
-/// A sidebar rather than a row of tabs, because there are eight panes and a
-/// tab bar has to fit every label at once: at eight they were truncated to
-/// unreadable stubs, and the next feature would have made it worse. A list
-/// grows downwards, which is also what macOS itself does once a settings
-/// window outgrows a handful of sections.
+/// A row of glass tabs over the page.
+///
+/// It was a row of tabs once before, and given up: at eight pages the names were cut to stubs.
+/// `GlassTabs` never cuts a name. Where they do not fit it shows pictures, and the name of the
+/// chosen one. What followed was a list beside the sidebar, and two lists next to each other
+/// were more to look at than the settings themselves.
 struct SettingsView: View {
 
-    /// The panes, in sidebar order. An enum rather than eight `tabItem`s so
+    /// The panes, from left to right. An enum, so
     /// that the label, the icon and the view that goes with them stay together.
     private enum Pane: String, CaseIterable, Identifiable {
         case intelligence, audio, recording, listening, meetings
@@ -60,10 +62,6 @@ struct SettingsView: View {
 
     var presentation: Presentation = .window
 
-    /// Wide enough for "Transcription" and its icon — the truncation this
-    /// replaced, moved somewhere it cannot happen.
-    private static let listWidth: CGFloat = 196
-
     @Environment(RecordingEngine.self) private var engine
 
     /// Backed by the setting so Settings reopens where it was left.
@@ -74,62 +72,28 @@ struct SettingsView: View {
 
     var body: some View {
         switch presentation {
-        case .window: window
-        case .embedded: embedded
+        case .window:
+            content
+                .background { Wash() }
+                .navigationTitle(selection.wrappedValue.title)
+                // Wide enough for every name, and for the prose under the settings to be set as
+                // paragraphs rather than as a column of two-word lines.
+                .frame(minWidth: 660, idealWidth: 860, minHeight: 440, idealHeight: 600)
+        // The main window has its size, its background and its title already.
+        case .embedded: content
         }
     }
 
-    private var window: some View {
-        NavigationSplitView {
-            paneList
-                .navigationSplitViewColumnWidth(
-                    min: 184, ideal: Self.listWidth, max: 240)
-                // NavigationSplitView offers a collapse button by default,
-                // which here would let the user hide the only way to reach
-                // every pane but one. System Settings has none either.
-                .toolbar(removing: .sidebarToggle)
-        } detail: {
-            pane.navigationTitle(selection.wrappedValue.title)
-        }
-        // The panes are `Form`s with a good deal of explanatory prose in their
-        // footers, so the window is given room to set that as paragraphs
-        // rather than as a column of two-word lines.
-        .frame(minWidth: 660, idealWidth: 760, minHeight: 440, idealHeight: 560)
-    }
-
-    /// The same two columns placed by hand.
-    ///
-    /// The main window is itself a `NavigationSplitView`, and nesting a second
-    /// one inside its detail column does not lay out: the inner split view
-    /// stops filling the space it is given, stranding the form against the
-    /// right edge behind a couple of hundred points of nothing. Neither the
-    /// window sizing nor the `navigationTitle` belongs here either — the
-    /// window is already sized, and it already says "Settings".
-    private var embedded: some View {
-        HStack(spacing: 0) {
-            paneList
-                .frame(width: Self.listWidth)
-            Divider().opacity(0.5)
-            pane.scrollContentBackground(.hidden)
-        }
-    }
-
-    private var paneList: some View {
-        // Scrolled to on appear because the list is now longer than the
-        // embedded copy's height at the window's minimum size, and reopening
-        // Settings on a pane that is below the fold — highlighted, half visible
-        // — reads as a rendering fault rather than as a list that scrolls.
-        ScrollViewReader { proxy in
-            List(Pane.allCases, selection: selection) { pane in
-                Label(pane.title, systemImage: pane.symbol)
-                    .tag(pane)
+    private var content: some View {
+        VStack(spacing: 0) {
+            GlassTabs(Pane.allCases.map { GlassTab($0, title: $0.title, symbol: $0.symbol) }, chosen: selection.wrappedValue) { page in
+                if page != selection.wrappedValue { selection.wrappedValue = page }
             }
-            // What a split view's sidebar column gets on its own; stated so the
-            // embedded copy, which is an ordinary `List` in an `HStack`, matches
-            // it rather than drawing separators between the rows.
-            .listStyle(.sidebar).scrollContentBackground(.hidden)
-            .onAppear {
-                proxy.scrollTo(selection.wrappedValue, anchor: .center)
+            .padding(.horizontal, Space.medium).padding(.top, presentation == .window ? Space.medium : 4).zIndex(1)
+            // No wider than is good to read, with the scroll bar still at the window's edge.
+            GeometryReader { space in
+                pane.scrollContentBackground(.hidden)
+                    .contentMargins(.horizontal, max(0, (space.size.width - 820) / 2), for: .scrollContent)
             }
         }
     }
