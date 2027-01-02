@@ -335,6 +335,18 @@ trusted once by hand:
 
 That is one time per certificate, not per install.
 
+### One device at a time, and which version it has
+
+```
+Scripts/install.sh mac       # the newest release from GitHub, into Applications
+Scripts/install.sh iphone    # the same as Scripts/ios-install.sh
+Scripts/install.sh watch     # only the Watch, with what was last built for the iPhone
+Scripts/install.sh check     # changes nothing, and says what each of them has
+```
+
+Each one ends by asking the device itself which version it has. While Scribe records on a
+device, nothing is installed on it, because that would end the recording.
+
 ### Renewing it
 
 Run `Scripts/ios-install.sh` again before the seven days are over, on any day after the one

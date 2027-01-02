@@ -480,6 +480,11 @@ fi
 
 # ----------------------------------------------------------------- install
 
+# An install closes the app, and with it a recording. The files say whether one is running; a
+# device that does not answer is not held back by that.
+recording() { python3 -I "$REPO_ROOT/Scripts/lib/device.py" recording "$1" "$2" 2>/dev/null; }
+if recording "$UDID" "$BUNDLE_ID"; then give_up "Scribe is recording on the iPhone, so nothing was installed."; fi
+
 echo "==> Installing"
 set +e
 xcrun devicectl device install app --device "$UDID" "$APP" \
@@ -522,6 +527,10 @@ if [ ! -d "$WATCH_APP" ]; then
 elif [ -z "$WATCH_DEVICE" ]; then
     echo "==> No paired watch is visible to this Mac; watch app not installed"
     WATCH_INSTALL_NOTE="not installed this run -- no watch was visible"
+    WATCH_INSTALL_OK=0
+elif recording "$WATCH_DEVICE" "$WATCH_BUNDLE_ID"; then
+    echo "==> Scribe is recording on the watch, so it was left alone"
+    WATCH_INSTALL_NOTE="not installed this run -- it was recording"
     WATCH_INSTALL_OK=0
 elif xcrun devicectl device install app --device "$WATCH_DEVICE" "$WATCH_APP" \
         >/tmp/scribe-watch-install.log 2>&1; then
