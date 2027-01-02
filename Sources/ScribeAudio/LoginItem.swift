@@ -59,7 +59,12 @@ public final class LoginItem {
     // MARK: Started by the Mac
 
     /// Whether the Mac opened Scribe, and not the user. Then no window is shown.
-    public static let isLoginStart = startedAtLogin(loggedIn: lastLogin(), started: Date(), isOn: SMAppService.mainApp.status == .enabled)
+    public static let isLoginStart: Bool = {
+        #if DEBUG
+        if CommandLine.arguments.contains("--as-login") { return true }
+        #endif
+        return startedAtLogin(loggedIn: lastLogin(), started: Date(), isOn: SMAppService.mainApp.status == .enabled)
+    }()
 
     /// Nothing tells an app who started it. But with this on it is always running by the time
     /// somebody could open it, so a start right after logging in is the Mac's.

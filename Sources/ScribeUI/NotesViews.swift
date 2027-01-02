@@ -58,6 +58,8 @@ public struct Notepad: View {
             guard !Task.isCancelled else { return }
             keepDraft()
         }
+        // A note from the menu bar. What is being typed here stays as it is.
+        .onReceive(NotificationCenter.default.publisher(for: NoteBook.changed)) { _ in if let folder { book = NoteBook.load(from: folder) } }
         .accessibilityElement(children: .contain).accessibilityLabel("Your notes")
     }
 

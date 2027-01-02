@@ -110,7 +110,9 @@ public final class Permissions {
 
     #if os(macOS)
     public static func microphoneStatus() -> PermissionStatus {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        // A test that plays a file opens no microphone, and nobody is there to answer a question.
+        if PlayedSound.microphone != nil { return .granted }
+        return switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: .granted
         case .denied, .restricted: .denied
         case .notDetermined: .notDetermined

@@ -73,7 +73,7 @@ struct TranscriptPane: View {
         VStack(alignment: .leading, spacing: Space.large) {
             header
             content.frame(minHeight: 0, maxHeight: .infinity)
-            if engine.state.isActive { Notepad(folder: engine.currentSession.map { engine.store.directory(for: $0.id) }) { engine.mediaElapsed } }
+            if engine.state.isActive { Notepad(folder: engine.currentSession.map { engine.store.directory(for: $0.id) }) { engine.elapsedNow } }
         }
         .frame(maxWidth: 820)
         .padding(.horizontal, Space.huge).padding(.top, Space.huge).padding(.bottom, Space.wide)
@@ -404,7 +404,7 @@ struct TranscriptPane: View {
         VStack(alignment: .leading, spacing: Space.large) {
             if engine.state.isActive {
                 HStack(spacing: Space.medium) {
-                    LevelBars(level: max(engine.micLevel, engine.systemLevel), isLive: engine.state == .recording)
+                    LevelBars(engine: engine, isLive: engine.state == .recording)
                     Text(engine.state == .paused ? "The words will carry on when you do." : "The words appear here a few seconds after they are spoken.").font(.sized(14))
                 }
             } else {

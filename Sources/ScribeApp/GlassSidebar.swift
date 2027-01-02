@@ -64,7 +64,7 @@ struct GlassSidebar: View {
     }
 
     private func row(_ pane: Pane) -> some View {
-        SidebarRow(pane: pane, isChosen: pane == chosen, isNarrow: isNarrow, mark: mark(pane), isListening: pane == .live && engine.state == .recording) { choose(pane) }
+        SidebarRow(pane: pane, isChosen: pane == chosen, isNarrow: isNarrow, mark: mark(pane), heard: pane == .live && engine.state == .recording ? engine : nil) { choose(pane) }
     }
 
     private func mark(_ pane: Pane) -> String? {
@@ -86,15 +86,15 @@ private struct SidebarRow: View {
     var isChosen: Bool
     var isNarrow: Bool
     var mark: String?
-    var isListening: Bool
+    /// What is being heard, while it records. The bars of the symbol then follow the voices.
+    var heard: RecordingEngine?
     var choose: () -> Void
     @State private var isUnder = false
 
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 11) {
-                Image(systemName: pane.systemImage).font(.system(size: isNarrow ? 18 : 15, weight: isChosen ? .semibold : .medium)).frame(width: 24)
-                    .symbolEffect(.variableColor.iterative, isActive: isListening)
+                Group { if let heard { LevelBars(engine: heard, isLive: true) } else { Image(systemName: pane.systemImage).font(.system(size: isNarrow ? 18 : 15, weight: isChosen ? .semibold : .medium)) } }.frame(width: 24)
                     .overlay(alignment: .topTrailing) { if isNarrow, mark != nil { Circle().fill(Palette.ink).frame(width: 7, height: 7).offset(x: 4, y: -3) } }
                 if !isNarrow {
                     Text(pane.title).font(.system(size: 14, weight: isChosen ? .semibold : .medium)).lineLimit(1)

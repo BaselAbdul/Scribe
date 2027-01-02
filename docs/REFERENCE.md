@@ -277,6 +277,41 @@ not quit it: the menu bar item stays, and that is where you start and stop
 recordings during a meeting without leaving the call window. Opening Scribe
 again from the Dock or Spotlight brings the window back.
 
+### The menu bar
+
+The icon is the five bars of the logo. It says what Scribe is doing:
+
+| Icon | Meaning |
+|---|---|
+| Five bars | Ready |
+| Five bars and a dot | A meeting begins within ten minutes, or a call was noticed |
+| A full capsule, bars that move, and the time | Recording. The bars follow the voices |
+| The capsule with a line through it | Recording, without your voice |
+| The capsule with an exclamation mark | One side is not heard |
+| An empty capsule | Paused |
+| A ring that runs out | The call has ended, and the recording will stop |
+| A tick | Saved |
+| An ear | Always Listening: the microphone is open |
+| A triangle | Something is wrong. Open it to see what |
+| **A coloured dot** | The AI has read a meeting, and you have not looked yet. The only colour there is |
+
+**Press it** and a pane hangs from it, with one button, and under that at most one card: what is
+wrong, a call that begins or ends, what came of the last meeting, what is still open with the
+people of the next one, or what is due today. While it records, the wave shows you above the line
+and the others below it, with the last words, **Mute**, **Pause** and **Mark**, and a line for a
+note, which lands with the others in the meeting. **Ask** answers there, with three lines and the
+sound of each.
+
+| | |
+|---|---|
+| Option-click the icon | Starts, and stops and saves |
+| Right-click it | A short menu |
+| In the pane: Return, M, P, D, A | Record, mute, pause, mark, ask |
+| ⌘. and Escape | Stop, and close |
+| Scroll over "No limit" | Sets when it stops by itself |
+| ⌥⌘M, from any app | Marks a moment |
+| ⌃⌥⌘R, from any app | Starts and stops. Turn it on in Settings → Recording |
+
 It can **open with your Mac**, quietly and without a window, so that no meeting is missed. It
 asks once. Later the switch is in Settings → Finding Meetings, or in System Settings → General →
 Login Items.
@@ -405,10 +440,8 @@ could use one.
 
 ### Starting and stopping
 
-On the **Mac**, use the menu bar item — that is the surface that matters during
-a meeting. The main window has the same transport in a strip along the top. The
-menu bar label shows the state and, while recording, the running time, because
-a recording that is easy to forget about is a recording that eats the disk.
+On the **Mac**, use the menu bar: see [The menu bar](#the-menu-bar). The main window has the same
+buttons at the top.
 
 On the **iPhone**, the **Listen** tab has one large button that starts, pauses and
 resumes, with Stop beside it once something is running.
@@ -483,9 +516,9 @@ to 28 MB of mixed audio, 16 MB of microphone and 28 MB of system audio — about
 which is the difference between "unlimited length" being real and being a
 slogan.
 
-The menu bar panel shows free space and an estimate of how many hours remain at
-your current quality setting. Below a threshold Scribe warns, and below a lower
-one it **pauses the recording rather than failing mid-meeting**. The defaults
+Below a threshold Scribe warns, and says in the menu bar how many hours of recording are left at
+your current quality setting. Below a lower one it **pauses the recording rather than failing
+mid-meeting**. The defaults
 are 2 GB and 500 MB on the Mac, 1 GB and 250 MB on the iPhone.
 
 ### Pausing, timers and stopping by itself
@@ -536,9 +569,8 @@ time.
 On the **Mac**, press **⌥⌘M** from any app. It is registered with the window
 server rather than as an app shortcut, so it works while you are looking at
 Zoom, and it needs no Accessibility permission. If another app already owns the
-combination, the menu bar panel has a Mark This Moment button that does the
-same. The panel also shows how many markers this recording has and where the
-last one was.
+combination, **Mark** in the menu bar does the same. The panel also shows how many marks this
+recording has, and a flag travels along with the sound that was marked.
 
 On the **iPhone**, the bookmark button appears beside the transport while
 recording, with a haptic tap when a mark lands and a count in the corner.
@@ -776,10 +808,9 @@ Speech from the machine's own audio can *keep* a conversation open but never
 *starts* one, so arming the mode and watching a film does not record the film.
 
 The mode records your microphone **and your computer's audio**, and the menu bar
-panel says so in every state including off. While it is armed the menu bar icon
-is an ear, and while it is capturing it is a filled record circle — four
-distinguishable shapes rather than four colours, because a menu bar label is
-template-rendered and tint cannot be the thing carrying the meaning.
+panel says so before you turn it on, and while it is on. For as long as the microphone is open the
+menu bar icon is an ear, and while it keeps a conversation the ear is in a full capsule. They are
+different shapes rather than different colours, because a menu bar has none.
 
 Because the mode is armed until you turn it off, and because quitting the app is
 not turning it off, the setting persists across launches and is restored loudly

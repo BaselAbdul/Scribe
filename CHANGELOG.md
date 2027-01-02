@@ -1,5 +1,27 @@
 # What changed
 
+## 1.2.0, 2 January 2027
+
+**The menu bar, new from the ground up**
+
+- **The icon is the logo, alive.** Its five bars move with the voices while Scribe records, in a
+  full capsule that can be seen from across a room. It shows when you are muted, when one side is
+  not heard, and how long it will go on after a call has ended.
+- **One pane, one button, one card.** It shows the one thing that matters now, and nothing when
+  there is nothing. A call that begins or ends can be answered there.
+- **While you record:** a wave with you above the line and the others below it, the last words that
+  were said, a flag for each moment that you mark, and a line for notes.
+- **Afterwards:** the meeting's name, one sentence, and what you promised, to tick off. A coloured
+  dot on the icon says that it is there.
+- **Ask** from the menu bar, and play the moment that proves the answer.
+- Option-click to start and stop, right-click for a menu, and a key for every app if you want one.
+
+**Lighter**
+
+- Recording with Scribe's window open took 62% of a processor core in our test, because of a small
+  symbol that moved. Now it takes 9%.
+- At login no window comes back that was open when your Mac was shut down.
+
 ## 1.1.0, 2 January 2027
 
 **It hears much better**

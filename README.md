@@ -43,6 +43,7 @@ details from this page, <b>github.com/BaselAbdul/Scribe</b>, and from nowhere el
 
 ## What it does
 
+- **Lives in your menu bar.** One click to record, and [it shows what is going on](#in-your-menu-bar).
 - **Writes it down.** Both sides of a call, in any app. Each language in its own letters.
 - **Finds what matters.** A short summary in plain English, decisions, promises, open questions.
 - **Proves it.** Under everything it found is a small button that plays the moment it was said.
@@ -64,6 +65,30 @@ details from this page, <b>github.com/BaselAbdul/Scribe</b>, and from nowhere el
 | A meeting, read | Every word |
 |---|---|
 | ![A summary with decisions and promises](docs/guide/images/meeting.jpg) | ![A transcript in English, Urdu and Hindi](docs/guide/images/transcript.jpg) |
+
+## In your menu bar
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/guide/images/menu-bar-dark.jpg">
+  <img src="docs/guide/images/menu-bar.jpg" alt="The menu bar panel three times: before a meeting, while recording, and after the AI has read it">
+</picture>
+
+The icon is Scribe's logo, and it is alive. While you record, its five bars move with the voices.
+
+- **Before:** what is due today, or what is still open with the people of your next meeting. When a
+  call begins, Scribe asks whether to record it.
+- **While you record:** you are above the line and the others below it, with the last words that
+  were said. Mark a moment, mute yourself, pause, or jot down a note.
+- **When the call ends:** it says when it will stop, and **Keep Recording** keeps going.
+- **Afterwards:** a coloured dot says that your meeting has been read. You see its name, what it came
+  to, and what you promised, to tick off.
+- **At any time:** ask a question, and hear the moment that proves the answer.
+
+| | |
+|---|---|
+| **Option-click** the icon | Starts at once. Again: stops and saves |
+| **Right-click** it | A short menu |
+| **⌥⌘M**, in any app | Marks this moment |
 
 <sub>All names and meetings in these pictures are invented.</sub>
 
@@ -109,6 +134,8 @@ Scribe is not in the App Store. You put it on your own iPhone from your Mac:
    Scripts/ios-install.sh
    ```
 3. On the Mac, open **Settings → Intelligence → Pair iPhone…** and point your iPhone at the code.
+
+`Scripts/install.sh check` tells you which version your Mac, iPhone and Watch have.
 
 With a free Apple ID the app works for 7 days and then has to be renewed. That is Apple's rule.
 `Scripts/ios-install.sh --install-weekly-job` lets your Mac do it, twice a week, while your iPhone

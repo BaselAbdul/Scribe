@@ -48,6 +48,7 @@ check_mac() {
     [ -n "$has" ] || { say "Mac:     Scribe is not in Applications"; return 1; }
     if [ -z "$want" ]; then say "Mac:     $has. GitHub did not answer, so it cannot be compared."
     elif [ "$has" = "$want" ]; then say "Mac:     $has, the newest"
+    elif is_newer "$has" "$want"; then say "Mac:     $has, newer than what is published ($want)"
     else say "Mac:     $has, and $want is out. Run Scripts/install.sh mac"; fi
     for pid in $(pgrep -x Scribe || true); do
         # An app that was replaced while it was open goes on running as the old one.
@@ -56,8 +57,9 @@ check_mac() {
         elif [ "$started" -lt "$changed" ]; then say "         The one that is open was started before it was replaced. Quit it and open it again."
         else say "         The one that is open is this one"; fi
     done
-    [ "$has" = "$want" ]
+    [ "$has" = "$want" ] || is_newer "$has" "${want:-$has}"
 }
+is_newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$1" ]; }
 
 install_mac() {
     local version sum address image pid
@@ -65,6 +67,8 @@ install_mac() {
     read -r version sum address <<< "$(newest)" || true
     [ -n "${address:-}" ] || stop "GitHub did not answer. Is this Mac online?"
     say "    $version"
+    local has; has="$(part "$APP/Contents/Info.plist" CFBundleShortVersionString)"
+    if [ -n "$has" ] && is_newer "$has" "$version"; then stop "This Mac has $has, which is newer. To go back to $version, put Scribe in the Trash first."; fi
     image="$ROOT/build/Scribe-$version.dmg"
     if [ ! -f "$image" ] || [ "$(shasum -a 256 "$image" | cut -d' ' -f1)" != "$sum" ]; then
         say "==> Downloading it"; image="$WORK/Scribe.dmg"; curl -fL --progress-bar -o "$image" "$address" || stop "The download broke off."

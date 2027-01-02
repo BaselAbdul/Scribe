@@ -28,6 +28,21 @@ public struct NoteBook: Codable, Sendable, Equatable {
         try encoder.encode(self).write(to: folder.appendingPathComponent(Self.fileName), options: .atomic)
     }
 
+    /// Said when a note was added from somewhere else than the page that shows them.
+    public static let changed = Notification.Name("scribe.notes.changed")
+
+    /// Adds one line to what is in the file now. Two places may write notes of the same meeting,
+    /// and neither may write over the other's.
+    @discardableResult
+    public static func append(_ text: String, at time: TimeInterval, in folder: URL) -> Bool {
+        var book = load(from: folder)
+        let before = book.notes.count
+        book.add(text, at: time)
+        guard book.notes.count > before, (try? book.save(to: folder)) != nil else { return false }
+        NotificationCenter.default.post(name: changed, object: folder)
+        return true
+    }
+
     public mutating func add(_ text: String, at time: TimeInterval) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }

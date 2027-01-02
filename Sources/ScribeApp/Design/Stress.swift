@@ -193,33 +193,41 @@ enum Stress {
     }
 
     /// What VoiceOver would meet on every page, and what of it has no name.
+    /// SwiftUI only says what things are called once somebody is listening.
+    static func listen() { _ = (NSApp as NSObject).perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true, with: "AXEnhancedUserInterface") }
+
+    /// What VoiceOver would say for everything in a window that can be used, and what has no name.
+    static func spoken(in window: NSWindow) -> (names: [String], nameless: [String]) {
+        var names: [String] = [], bad: [String] = [], seen = Set<ObjectIdentifier>()
+        func text(_ one: NSObject, _ name: String) -> Any? { one.responds(to: NSSelectorFromString(name)) ? one.perform(NSSelectorFromString(name))?.takeUnretainedValue() : nil }
+        func walk(_ element: Any, _ depth: Int) {
+            guard depth < 80, let one = element as? NSObject, seen.insert(ObjectIdentifier(one)).inserted else { return }
+            let role = text(one, "accessibilityRole") as? String ?? "", subrole = text(one, "accessibilitySubrole") as? String ?? ""
+            // The system names the parts of these itself.
+            if role == "AXScrollBar" || ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"].contains(subrole) { return }
+            let speaks: Set<String> = ["AXButton", "AXTextField", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXSlider", "AXImage", "AXLink", "AXTextArea", "AXComboBox"]
+            if speaks.contains(role) {
+                let titled = (text(one, "accessibilityTitleUIElement") as? NSObject).flatMap { text($0, "accessibilityValue") as? String ?? text($0, "accessibilityLabel") as? String }
+                let name = ["accessibilityLabel", "accessibilityTitle", "accessibilityPlaceholderValue", "accessibilityHelp"].compactMap { text(one, $0) as? String }.first { !$0.isEmpty } ?? titled
+                if CommandLine.arguments.contains("--say") { print("      ", role, name ?? "???") }
+                let frame = (one as? NSAccessibilityElementProtocol)?.accessibilityFrame() ?? .zero
+                names.append(name ?? "")
+                if name == nil { bad.append("\(role) at \(Int(frame.minX - window.frame.minX)),\(Int(window.frame.maxY - frame.maxY)) size \(Int(frame.width))x\(Int(frame.height))") }
+            }
+            for child in text(one, "accessibilityChildren") as? [Any] ?? [] { walk(child, depth + 1) }
+        }
+        walk(window, 0)
+        return (names, bad)
+    }
+
     private static func names(in window: NSWindow, _ engine: RecordingEngine) async throws {
-        // SwiftUI only says what things are called once somebody is listening.
-        _ = (NSApp as NSObject).perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true, with: "AXEnhancedUserInterface")
+        listen()
         let meeting = engine.sessions.first { !$0.isAlwaysListening }?.id
         var nameless = 0
         for page in ["today", "meetings", "a meeting", "promises", "ask", "live", "settings"] {
             if page == "a meeting", let meeting { engine.revealSession(meeting) } else { engine.settings.selectedPane = page }
             try await Task.sleep(for: .milliseconds(700))
-            var all = 0, bad: [String] = [], seen = Set<ObjectIdentifier>()
-            func text(_ one: NSObject, _ name: String) -> Any? { one.responds(to: NSSelectorFromString(name)) ? one.perform(NSSelectorFromString(name))?.takeUnretainedValue() : nil }
-            func walk(_ element: Any, _ depth: Int) {
-                guard depth < 80, let one = element as? NSObject, seen.insert(ObjectIdentifier(one)).inserted else { return }
-                let role = text(one, "accessibilityRole") as? String ?? "", subrole = text(one, "accessibilitySubrole") as? String ?? ""
-                // The system names the parts of these itself.
-                if role == "AXScrollBar" || ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"].contains(subrole) { return }
-                let speaks: Set<String> = ["AXButton", "AXTextField", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXSlider", "AXImage", "AXLink", "AXTextArea", "AXComboBox"]
-                if speaks.contains(role) {
-                    all += 1
-                    let titled = (text(one, "accessibilityTitleUIElement") as? NSObject).flatMap { text($0, "accessibilityValue") as? String ?? text($0, "accessibilityLabel") as? String }
-                    let name = ["accessibilityLabel", "accessibilityTitle", "accessibilityPlaceholderValue", "accessibilityHelp"].compactMap { text(one, $0) as? String }.first { !$0.isEmpty } ?? titled
-                    if CommandLine.arguments.contains("--say") { print("      ", role, name ?? "???") }
-                    let frame = (one as? NSAccessibilityElementProtocol)?.accessibilityFrame() ?? .zero
-                    if name == nil { bad.append("\(role) at \(Int(frame.minX - window.frame.minX)),\(Int(window.frame.maxY - frame.maxY)) size \(Int(frame.width))x\(Int(frame.height))") }
-                }
-                for child in text(one, "accessibilityChildren") as? [Any] ?? [] { walk(child, depth + 1) }
-            }
-            walk(window, 0)
+            let (names, bad) = spoken(in: window), all = names.count
             nameless += bad.count
             print("\(page): \(all) things to use, \(bad.count) without a name"); bad.forEach { print("   ", $0) }
         }

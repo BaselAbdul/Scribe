@@ -680,6 +680,13 @@ public final class RecordingEngine {
     /// mixer actually measured.
     public var currentMicRMS: Float { sink?.mixer.currentLevels.micRMS ?? 0 }
 
+    /// How long it has recorded, for somebody who asks. `mediaElapsed` tells everybody who ever
+    /// read it ten times a second.
+    public var elapsedNow: TimeInterval { state == .idle ? mediaElapsed : timeline.mediaElapsed() }
+
+    /// Both sides at this moment, as they are and not slowed down for a meter.
+    public var currentRMS: (you: Float, others: Float) { sink.map { ($0.mixer.currentLevels.micRMS, $0.mixer.currentLevels.systemRMS) } ?? (0, 0) }
+
     #if os(macOS)
     /// Whether the computer has played speech since this was last asked,
     /// clearing the flag.
@@ -2973,7 +2980,7 @@ public final class RecordingEngine {
         guard let tap = systemTap else { return false }
         let ok = tap.rebuild(reason: "requested by the control channel")
         if !ok {
-            lastError = "System audio could not be rebuilt."
+            lastError = "The sound of the others could not be opened again. Check that the call plays on this Mac."
             systemAudioActive = false
         }
         return ok

@@ -76,6 +76,13 @@ struct AskPane: View {
             only = id
             assistant.askingAbout = nil
         }
+        .onChange(of: assistant.wantsAnswerTo, initial: true) { _, question in
+            guard let question else { return }
+            clear()
+            assistant.wantsAnswerTo = nil
+            text = question
+            ask()
+        }
         .task { await engine.refreshSearchIndex() }
         .task(id: text) {
             // A pause in the typing, so that a long library is not searched for every

@@ -54,40 +54,114 @@ struct RecorderStatus: View {
     var body: some View {
         HStack(spacing: Space.small) {
             // Filled and beating while it records, and open while it does not.
-            Image(systemName: engine.state == .paused ? "pause.circle" : "record.circle.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
-                .symbolEffect(.pulse, isActive: engine.state == .recording)
-            Text(formatDuration(engine.mediaElapsed)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
-            LevelBars(level: max(engine.micLevel, engine.systemLevel), isLive: engine.state == .recording)
-            if let remaining = engine.remaining {
-                Text("\(formatDuration(remaining)) left").font(.system(size: 12)).monospacedDigit().foregroundStyle(Palette.quiet)
+            if engine.state == .paused { Image(systemName: "pause.circle").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink) } else { BeatingDot() }
+            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                Text(formatDuration(engine.elapsedNow)).font(.system(size: 13, weight: .semibold)).monospacedDigit().accessibilityLabel("\(engine.state.label), \(formatDuration(engine.elapsedNow))")
+            }
+            LevelBars(engine: engine, isLive: engine.state == .recording)
+            if let limit = engine.settings.autoStopAfter, limit > 0 {
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in Text("\(formatDuration(max(0, limit - engine.elapsedNow))) left").font(.system(size: 12)).monospacedDigit().foregroundStyle(Palette.quiet) }
             }
         }
         .padding(.horizontal, 10)
         .fixedSize()
         .help("You: \(engine.microphoneSuspensionNote ?? "being recorded"). Others: \(engine.systemAudioActive ? "being recorded" : "nothing is playing").")
-        .accessibilityElement()
-        .accessibilityLabel("\(engine.state.label), \(formatDuration(engine.mediaElapsed))")
+        .accessibilityElement(children: .combine)
     }
 }
 
 /// Five bars that move with the sound, which is how somebody knows it is working.
-struct LevelBars: View {
-    var level: Float
+///
+/// Layers, which look at the sound by themselves and are moved by the system. As views they made
+/// the whole window draw itself again for every picture on the screen, and that took half a
+/// processor core for as long as it recorded.
+struct LevelBars: NSViewRepresentable {
+    let engine: RecordingEngine
     var isLive: Bool
     @Environment(\.accessibilityReduceMotion) private var isStill
 
-    var body: some View {
-        HStack(alignment: .center, spacing: 2) {
-            ForEach(0..<5, id: \.self) { index in
-                // The middle ones move most, the way a voice looks.
-                let weight = [0.45, 0.8, 1, 0.7, 0.4][index]
-                Capsule().fill(isLive ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                    .frame(width: 2.5, height: isLive ? 4 + CGFloat(level.squareRoot()) * 14 * weight : 4)
+    func makeNSView(context: Context) -> Bars { Bars(engine) }
+    func updateNSView(_ view: Bars, context: Context) { view.follow(isLive, isStill: isStill) }
+    static func dismantleNSView(_ view: Bars, coordinator: ()) { view.follow(false, isStill: true) }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Bars, context: Context) -> CGSize? { CGSize(width: 22, height: 18) }
+
+    final class Bars: NSView {
+        private let bars = (0..<5).map { _ in CALayer() }
+        /// The middle ones move most, the way a voice looks.
+        private static let weights: [CGFloat] = [0.45, 0.8, 1, 0.7, 0.4]
+        private var isLive = false, isStill = false
+        private let engine: RecordingEngine
+        private var timer: Timer?
+        private var level: Float = 0
+
+        init(_ engine: RecordingEngine) {
+            self.engine = engine
+            super.init(frame: NSRect(x: 0, y: 0, width: 22, height: 18))
+            wantsLayer = true
+            for (i, bar) in bars.enumerated() {
+                bar.bounds = CGRect(x: 0, y: 0, width: 2.5, height: 4)
+                bar.position = CGPoint(x: 2 + 1.25 + CGFloat(i) * 4.5, y: 9)
+                bar.cornerRadius = 1.25
+                layer?.addSublayer(bar)
             }
+            colour()
+            setAccessibilityElement(false)
         }
-        .frame(width: 22, height: 18)
-        .animation(isStill ? nil : .easeOut(duration: 0.12), value: level)
-        .accessibilityHidden(true)
+        required init?(coder: NSCoder) { fatalError("not from a file") }
+        override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); colour() }
+
+        private func colour() { effectiveAppearance.performAsCurrentDrawingAppearance { let colour = (isLive ? NSColor.labelColor : .tertiaryLabelColor).cgColor; bars.forEach { $0.backgroundColor = colour } } }
+
+        func follow(_ isLive: Bool, isStill: Bool) {
+            self.isStill = isStill
+            if isLive != self.isLive { self.isLive = isLive; level = 0; colour() }
+            guard isLive != (timer != nil) else { return show() }
+            timer?.invalidate()
+            timer = nil
+            if isLive {
+                let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+                RunLoop.main.add(timer, forMode: .common)
+                self.timer = timer
+            }
+            show()
+        }
+
+        private func look() {
+            let now = engine.currentRMS
+            level = min(1, max(max(now.you, now.others) * 4, level * 0.6))
+            // Nobody sees it in a window that is covered or put away.
+            if window?.occlusionState.contains(.visible) == true { show() }
+        }
+
+        private func show() {
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(0.12)
+            CATransaction.setDisableActions(isStill)
+            for (bar, weight) in zip(bars, Self.weights) { bar.bounds.size.height = isLive ? 4 + CGFloat(level.squareRoot()) * 14 * weight : 4 }
+            CATransaction.commit()
+        }
+    }
+}
+
+/// A full ring that beats once in a while, for as long as it records. The system does the beating.
+struct BeatingDot: NSViewRepresentable {
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    func makeNSView(context: Context) -> NSImageView {
+        let view = NSImageView(image: NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .semibold)) ?? NSImage())
+        view.contentTintColor = .labelColor
+        view.wantsLayer = true
+        view.setAccessibilityElement(false)
+        return view
+    }
+    func updateNSView(_ view: NSImageView, context: Context) {
+        view.layer?.removeAnimation(forKey: "beat")
+        guard !isStill else { return }
+        let beat = CABasicAnimation(keyPath: "opacity")
+        beat.fromValue = 1; beat.toValue = 0.35
+        beat.duration = 0.9; beat.autoreverses = true; beat.repeatCount = .infinity
+        beat.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        view.layer?.add(beat, forKey: "beat")
     }
 }
 

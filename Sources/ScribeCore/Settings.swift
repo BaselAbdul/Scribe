@@ -426,6 +426,9 @@ public final class Settings {
     /// the calendar permission request — and a permission prompt the user did
     /// not ask for is one they refuse.
     public var calendarNaming: Bool = false { didSet { persist() } }
+    /// ⌃⌥⌘R starts and stops a recording from any app. Off until somebody wants it, because a key
+    /// that works everywhere is taken away from everybody else.
+    public var recordKey: Bool = false { didSet { persist() } }
 
     // MARK: Screen text
 
@@ -670,6 +673,7 @@ public final class Settings {
            let decoded = try? JSONDecoder().decode(Vocabulary.self, from: data) {
             vocabulary = decoded
         }
+        recordKey = defaults.bool(forKey: "recordKey")
         if defaults.object(forKey: "calendarNaming") != nil {
             calendarNaming = defaults.bool(forKey: "calendarNaming")
         }
@@ -773,6 +777,7 @@ public final class Settings {
             defaults.set(data, forKey: "customPrompts")
         }
         defaults.set(calendarNaming, forKey: "calendarNaming")
+        defaults.set(recordKey, forKey: "recordKey")
         if let data = try? JSONEncoder().encode(vocabulary) {
             defaults.set(data, forKey: "vocabulary")
         }

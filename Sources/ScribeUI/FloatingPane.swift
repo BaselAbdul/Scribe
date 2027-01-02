@@ -14,6 +14,55 @@ extension View {
     public func floatingPane(in shape: some InsettableShape) -> some View { modifier(FloatingPane(shape: shape)) }
 }
 
+#if os(macOS)
+/// A pane that hangs over whatever is on the screen, with words on it.
+///
+/// Glass with a thick frost, because nobody knows what will be behind it, and the ribbon of the
+/// logo in it, large and out of focus. The ribbon comes forward while Scribe is listening. The
+/// edge is brightest where the pointer is, as a real edge is where the light is.
+public struct HangingPane<S: InsettableShape>: ViewModifier {
+    var shape: S
+    var isListening: Bool
+    /// Where the pointer is, in the pane, from 0 to 1.
+    var light: UnitPoint?
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var isPlain
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    public init(shape: S, isListening: Bool, light: UnitPoint?) { self.shape = shape; self.isListening = isListening; self.light = light }
+
+    public func body(content: Content) -> some View {
+        let isDark = scheme == .dark, isSolid = isPlain || contrast == .increased
+        content
+            .background {
+                // Thicker in the dark: over a white document the quietest words had 3.2 to 1, and
+                // have to have 4.5. Measured with `Scribe --panels <folder> --hard`.
+                shape.fill(Palette.page.opacity(isSolid ? 1 : isDark ? 0.94 : 0.84))
+                if !isSolid {
+                    GeometryReader { space in
+                        Ribbon().frame(width: 290, height: 540).rotationEffect(.degrees(14)).blur(radius: 15)
+                            .opacity(isListening ? (isDark ? 0.17 : 0.20) : (isDark ? 0.075 : 0.10))
+                            .position(x: space.size.width * 0.84 + (isStill ? 0 : ((light?.x ?? 0.5) - 0.5) * -10), y: 232 + (isStill ? 0 : ((light?.y ?? 0.5) - 0.5) * -8))
+                            .animation(.easeInOut(duration: 0.8), value: isListening)
+                    }
+                    .clipShape(shape)
+                }
+            }
+            .clipShape(shape)
+            .modifier(RealGlass(shape: shape, isOn: !isSolid))
+            .overlay {
+                PaneRim(shape: shape)
+                if !isSolid, let light {
+                    RadialGradient(colors: [.white.opacity(isDark ? 0.55 : 0.95), .white.opacity(0)], center: light, startRadius: 0, endRadius: 170).edge(of: shape, width: 1.2).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            // Lower than elsewhere, because the menu bar is just above and has no shadow on it.
+            .background { Shade(shape: shape, strength: isDark ? 0.55 : 0.24, drop: 15) }
+    }
+}
+#endif
+
 /// Where light goes in and out of thick glass: white at the two corners that face it, and a
 /// little of it on the inside, where the edge is round.
 private struct PaneRim<S: InsettableShape>: View {
@@ -71,9 +120,10 @@ private struct FloatingPane<S: InsettableShape>: ViewModifier {
 private struct Shade<S: Shape>: View {
     var shape: S
     var strength: Double
+    var drop: CGFloat = 8
 
     var body: some View {
-        shape.fill(.black.opacity(strength)).blur(radius: 16).offset(x: 2, y: 8)
+        shape.fill(.black.opacity(strength)).blur(radius: 16).offset(x: drop > 8 ? 0 : 2, y: drop)
             .mask { Rectangle().padding(-60).overlay { shape.blendMode(.destinationOut) }.compositingGroup() }
             .allowsHitTesting(false).accessibilityHidden(true)
     }

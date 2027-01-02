@@ -173,6 +173,8 @@ final class Assistant {
 
     /// The meeting that a question is to be about, for the Ask page to take up.
     var askingAbout: UUID?
+    /// A question from the menu bar, to be answered in full in the window.
+    var wantsAnswerTo: String?
 
     func askAbout(_ id: UUID) {
         askingAbout = id

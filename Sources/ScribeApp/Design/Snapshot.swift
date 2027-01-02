@@ -91,7 +91,7 @@ enum Snapshot {
             window.orderOut(nil)
         }
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-            for (name, view) in [("menu", AnyView(MenuBarPanel(engine: engine, assistant: assistant).toggleStyle(.ink))), ("share", AnyView(ShareSheet(session: engine.sessions[0]))), ("review", AnyView(ReviewSheet(session: engine.sessions[0]))), ("ear", AnyView(EarTestSheet())), ("settings-window", AnyView(SettingsView().toggleStyle(.ink).frame(width: 860, height: 600)))]
+            for (name, view) in [("share", AnyView(ShareSheet(session: engine.sessions[0]))), ("review", AnyView(ReviewSheet(session: engine.sessions[0]))), ("ear", AnyView(EarTestSheet())), ("settings-window", AnyView(SettingsView().toggleStyle(.ink).frame(width: 860, height: 600)))]
             where wanted.isEmpty || wanted.contains(name) {
                 let host = NSHostingController(rootView: view.tint(Palette.ink).environment(engine).environment(assistant).environment(\.controlActiveState, .key))
                 let window = InUse(contentViewController: host)
@@ -129,16 +129,17 @@ enum Snapshot {
     /// What is on the screen while a meeting is being recorded, and just after. It records
     /// invented people, given with `--microphone-from` and `--call-from`.
     private static func moments(_ engine: RecordingEngine, _ assistant: Assistant, _ defaults: UserDefaults, into folder: URL) async throws {
-        func picture(_ name: String, _ pane: String, _ size: CGSize = CGSize(width: 1120, height: 740), menu: Bool = false) async throws {
+        func picture(_ name: String, _ pane: String, _ size: CGSize = CGSize(width: 1120, height: 740)) async throws {
             for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-                let view = menu ? AnyView(MenuBarPanel(engine: engine, assistant: assistant).toggleStyle(.ink)) : AnyView(MainWindowView(startingAt: pane).defaultAppStorage(defaults))
+                let view = AnyView(MainWindowView(startingAt: pane).defaultAppStorage(defaults))
                 let host = NSHostingController(rootView: view.tint(Palette.ink).environment(engine).environment(assistant).environment(\.controlActiveState, .key))
-                if !menu { host.sceneBridgingOptions = .all }
+                host.sceneBridgingOptions = .all
                 let window = InUse(contentRect: CGRect(origin: CGPoint(x: 80, y: 80), size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
                 window.appearance = NSAppearance(named: appearance)
                 window.contentViewController = host
-                if !menu { window.setContentSize(size); window.toolbarStyle = .unified }
+                window.setContentSize(size)
+                window.toolbarStyle = .unified
                 window.orderFrontRegardless()
                 try await Task.sleep(for: .milliseconds(900))
                 try save(window, to: folder.appendingPathComponent("\(name)-\(appearance == .aqua ? "light" : "dark").png"))
@@ -153,7 +154,6 @@ enum Snapshot {
         try await picture("moment-recording", "live")
         try await picture("moment-recording-small", "live", CGSize(width: 860, height: 540))
         try await picture("moment-recording-today", "today")
-        try await picture("moment-recording-menu", "live", menu: true)
         engine.raiseSyntheticMeetingEndOffer()
         try await picture("moment-end-offer", "live")
         engine.stop()

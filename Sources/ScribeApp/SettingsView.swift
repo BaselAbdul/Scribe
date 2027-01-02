@@ -214,6 +214,17 @@ struct RecordingSettings: View {
             }
 
             Section {
+                Toggle("Start and stop with Control-Option-Command-R", isOn: Binding(
+                    get: { engine.settings.recordKey },
+                    set: { engine.settings.recordKey = $0 }))
+            } header: {
+                Text("From any app")
+            } footer: {
+                Text("Option-Command-M marks a moment, also from any app. In the menu bar, Option-click the icon to start and stop, and right-click it for a menu.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
+            }
+
+            Section {
                 LabeledContent("Warns you below") {
                     Text(ByteCountFormatter.string(
                         fromByteCount: engine.settings.diskWarningBytes, countStyle: .file))

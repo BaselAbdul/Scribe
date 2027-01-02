@@ -7,8 +7,11 @@ import SwiftUI
 @MainActor
 struct ScribeCommands: Commands {
     let engine: RecordingEngine
+    let delegate: AppDelegate
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        let _ = delegate.provideMainWindowOpener { [openWindow] in openWindow(id: WindowID.main) }
         CommandGroup(replacing: .newItem) {}
         CommandMenu("Recording") {
             Button("Start Recording") { engine.start() }.keyboardShortcut("r").disabled(!engine.state.canStart)

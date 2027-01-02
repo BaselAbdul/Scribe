@@ -120,6 +120,11 @@ public enum Palette {
     }
 }
 
+#if os(macOS)
+/// The same light, for the one dot in the menu bar that says: the AI has something for you.
+public enum PrismLight { public static let colours: [NSColor] = Palette.prism.map(NSColor.init) }
+#endif
+
 // MARK: - The wash
 
 /// What is behind everything: the porcelain of the logo's tile, and its ribbon, very large and

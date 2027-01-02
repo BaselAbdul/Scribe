@@ -84,9 +84,7 @@ public final class MicCapture: @unchecked Sendable {
         }
     }
 
-    public static var isAuthorized: Bool {
-        AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-    }
+    public static var isAuthorized: Bool { PlayedSound.microphone != nil || AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
     #else
     /// `requestRecordPermission(completionHandler:)` is the only form iOS
     /// offers; there is no async overload, so it is bridged here rather than
