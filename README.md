@@ -16,26 +16,6 @@ promised what, and what is still open.
 It runs on your **Mac**, **iPhone** and **Apple Watch**. Everything happens on your own devices.
 There is no account, no subscription and no server.
 
-## Support Scribe
-
-Scribe is free, and stays free. If it saves you time and you would like to give something back,
-you can send any amount by bank transfer. Thank you.
-
-<table>
-<tr><td><b>Account title</b></td><td>BASEL ABDUL MAJID</td></tr>
-<tr><td><b>Bank</b></td><td>HBL (Habib Bank Limited), Pakistan</td></tr>
-<tr><td><b>IBAN</b></td><td>PK80 HABB 0018 5370 0001 5803</td></tr>
-</table>
-
-To copy the IBAN:
-
-```text
-PK80HABB0018537000015803
-```
-
-<sub>A donation is a gift. It buys nothing, and everybody gets the same app. Always take these
-details from this page, <b>github.com/BaselAbdul/Scribe</b>, and from nowhere else. A ⭐ helps too.</sub>
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/guide/images/today-dark.jpg">
   <img src="docs/guide/images/today.jpg" alt="The Today page: what is late, what is due, and your last meeting">
@@ -204,6 +184,26 @@ second builds, signs and opens `Scribe.app`. Run the tests with `swift test`.
 [What changed](CHANGELOG.md) · [Helping](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [How we treat each other](CODE_OF_CONDUCT.md) · [Legal](LEGAL.md) ·
 [What Scribe is built on](THIRD_PARTY_NOTICES.md)
+
+## Support Scribe
+
+Scribe is free, and stays free. If it saves you time and you would like to give something back,
+you can send any amount by bank transfer. Thank you.
+
+<table>
+<tr><td><b>Account title</b></td><td>BASEL ABDUL MAJID</td></tr>
+<tr><td><b>Bank</b></td><td>HBL (Habib Bank Limited), Pakistan</td></tr>
+<tr><td><b>IBAN</b></td><td>PK80 HABB 0018 5370 0001 5803</td></tr>
+</table>
+
+To copy the IBAN:
+
+```text
+PK80HABB0018537000015803
+```
+
+<sub>A donation is a gift. It buys nothing, and everybody gets the same app. Always take these
+details from this page, <b>github.com/BaselAbdul/Scribe</b>, and from nowhere else. A ⭐ helps too.</sub>
 
 ## Licence
 
