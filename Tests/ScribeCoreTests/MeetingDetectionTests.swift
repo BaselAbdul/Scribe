@@ -251,7 +251,7 @@ struct MeetingAppSettingsTests {
 
     @MainActor
     func makeSettings() -> (Settings, UserDefaults) {
-        let suite = "scribe.meeting.\(UUID().uuidString)"
+        let suite = "\(NSTemporaryDirectory())scribe.meeting.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         return (Settings(defaults: defaults), defaults)
     }

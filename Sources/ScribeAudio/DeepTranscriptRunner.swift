@@ -39,7 +39,7 @@ public final class DeepTranscriptRunner {
     public private(set) var status: Status {
         didSet {
             switch status {
-            case .finished(let id), .failed(let id, _): onSettled(id)
+            case .finished(let id), .failed(let id, _): asked.remove(id); postponed.remove(id); onSettled(id)
             default: break
             }
             if isWorking != wasWorking { wasWorking = isWorking; onWorking(isWorking) }
@@ -54,6 +54,31 @@ public final class DeepTranscriptRunner {
     @ObservationIgnored public var onVoices: (UUID, [String: [Float]]) -> Void = { _, _ in }
     /// Told when it starts and stops using the machine.
     @ObservationIgnored public var onWorking: (Bool) -> Void = { _ in }
+    public enum Moment: Sendable, Equatable { case good, needsPower, needsRoom }
+    /// Whether this is a good moment for something nobody is waiting for: enough power, and
+    /// enough memory.
+    @ObservationIgnored public var moment: () -> Moment = { .good }
+    /// Told once for each recording that has to wait for a better moment, which can be hours.
+    /// Whatever can be done without the better words should not wait for them.
+    @ObservationIgnored public var onPostponed: (UUID) -> Void = { _ in }
+    @ObservationIgnored private var postponed: Set<UUID> = []
+    /// Some Macs are always short of memory. They slow down a little, and get good transcripts.
+    static let roomPatience: TimeInterval = 1_800
+    @ObservationIgnored private var crowdedSince: Date?
+    @ObservationIgnored var now: () -> Date = { Date() }
+
+    private func isTime() -> Bool {
+        switch moment() {
+        case .good: crowdedSince = nil; return true
+        case .needsPower: crowdedSince = nil; return false
+        case .needsRoom:
+            let since = crowdedSince ?? now()
+            crowdedSince = since
+            return now().timeIntervalSince(since) >= Self.roomPatience
+        }
+    }
+    /// Those the user asked for by hand, which wait for nothing.
+    @ObservationIgnored private var asked: Set<UUID> = []
     /// Recordings waiting their turn, including one that was interrupted.
     public private(set) var pending: [UUID] = []
     public var isAvailable: Bool { helper != nil && hasModels }
@@ -75,6 +100,7 @@ public final class DeepTranscriptRunner {
     @ObservationIgnored private var retry: Task<Void, Never>?
 
     private static let cloudRetry: Duration = .seconds(60)
+    @ObservationIgnored var momentRetry: Duration = .seconds(300)
     /// How long the helper gets to stop by itself.
     private static let patience: Duration = .milliseconds(300)
 
@@ -103,9 +129,16 @@ public final class DeepTranscriptRunner {
 
     // MARK: Queue
 
-    public func enqueue(_ id: UUID) {
-        guard isAvailable, current?.id != id, !pending.contains(id) else { return }
-        pending.append(id)
+    public func enqueue(_ id: UUID, asked isAsked: Bool = false) {
+        guard isAvailable else { return }
+        if isAsked { asked.insert(id) }
+        guard current?.id != id else { return }
+        if isAsked {
+            // Before those that wait for a better moment, and behind those that were asked for
+            // earlier.
+            pending.removeAll { $0 == id }
+            pending.insert(id, at: pending.firstIndex { !asked.contains($0) } ?? pending.endIndex)
+        } else if pending.contains(id) { return } else { pending.append(id) }
         startNext()
     }
 
@@ -171,6 +204,15 @@ public final class DeepTranscriptRunner {
                 status = .waitingForAudio(id)
                 retry = Task { [weak self] in
                     try? await Task.sleep(for: Self.cloudRetry)
+                    guard !Task.isCancelled else { return }
+                    self?.startNext()
+                }
+                return
+            }
+            guard asked.contains(id) || isTime() else {
+                if postponed.insert(id).inserted { onPostponed(id) }
+                retry = Task { [weak self, momentRetry] in
+                    try? await Task.sleep(for: momentRetry)
                     guard !Task.isCancelled else { return }
                     self?.startNext()
                 }

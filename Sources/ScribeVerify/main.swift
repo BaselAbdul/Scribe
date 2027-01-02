@@ -33,8 +33,24 @@ final class HarnessDelegate: NSObject, NSApplicationDelegate {
         note("harness launched, pid \(ProcessInfo.processInfo.processIdentifier)")
         note("bundle \(Bundle.main.bundleIdentifier ?? "nil") at \(Bundle.main.bundlePath)")
 
-        let engine = RecordingEngine()
+        // With `--alone <folder>` nothing of the user's is read or written. The settings and the
+        // library are in that folder, and the microphone is a stand-in.
+        let arguments = CommandLine.arguments
+        let engine: RecordingEngine
+        if let index = arguments.firstIndex(of: "--alone") {
+            guard arguments.indices.contains(index + 1), arguments.contains("--stand-in-microphone") else {
+                note("--alone needs a folder and --stand-in-microphone"); exit(2)
+            }
+            let folder = URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
+            engine = RecordingEngine(settings: Settings(defaults: UserDefaults(suiteName: folder.appendingPathComponent("settings").path)!),
+                                     store: SessionStore(root: folder.appendingPathComponent("Library", isDirectory: true)),
+                                     support: folder.appendingPathComponent("Support", isDirectory: true))
+        } else {
+            engine = RecordingEngine()
+        }
         self.engine = engine
+        // As the app does when it starts.
+        if arguments.contains("--alone") { engine.refreshMeetingDetection() }
         note("remote control enabled: \(engine.isRemoteControlEnabled)")
         note("input devices: "
              + engine.inputDevices.map { "\($0.name)[\($0.channelCount)ch]" }.joined(separator: ", "))
@@ -49,6 +65,17 @@ final class HarnessDelegate: NSObject, NSApplicationDelegate {
             note("microphone grant after request: \(granted)")
         }
     }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let engine else { return .terminateNow }
+        Task {
+            await engine.finishBeforeQuitting()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { ProcessExit.now(0) }
 }
 
 let app = NSApplication.shared

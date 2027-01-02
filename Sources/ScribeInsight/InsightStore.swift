@@ -39,6 +39,6 @@ public struct InsightStore: Sendable {
     }
 
     public func loadAll(_ ids: some Sequence<UUID>) -> [MeetingInsights] {
-        ids.compactMap { try? load($0) }
+        Array(ids).sideBySide { try? load($0) }.compactMap(\.self)
     }
 }

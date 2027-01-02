@@ -18,18 +18,20 @@ struct WhisperListener: Listener {
     let name = "whisper"
     let engine: WhisperEngine
     let vocabulary: Vocabulary
-    /// whisper looks at 30 seconds however short the piece. Turning this off
-    /// shows it only as much as there is, which is faster and hears differently.
-    var fullWindow = true
 
-    func listen(_ utterance: Utterance, as language: TranscriptLanguage) async throws -> Witness? {
+    func listen(_ utterance: Utterance, as language: TranscriptLanguage) async throws -> Witness? { try await listen(utterance, as: language, isSecond: false) }
+
+    /// - Parameter isSecond: a short piece, only to be held against a better reading. Then it
+    ///   looks at the piece and not at the whole half minute, which takes a third of the time.
+    ///   On longer ones it hears clearly worse that way.
+    func listen(_ utterance: Utterance, as language: TranscriptLanguage, isSecond: Bool) async throws -> Witness? {
         // Retried once without a prompt, because the prompt is the commonest
         // reason for whisper to get stuck.
         for prompt in [prompt(for: language, duration: utterance.duration), nil] {
             let run = try await engine.transcribe(utterance, language: language, priorContext: prompt,
                                                   // A word or two is not worth a look at half a minute.
                                                   // On whole sentences the full look hears far better.
-                                                  useFullEncoderContext: fullWindow && !utterance.isShort)
+                                                  useFullEncoderContext: !utterance.isShort && !isSecond)
             let lines = TranscriptionCoordinator.strippingPromptEcho(run.segments, prompt: prompt)
             let text = lines.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty { return nil }

@@ -18,13 +18,17 @@ struct MeetingMenu: View {
 
     var body: some View {
         Button("Rename…", systemImage: "pencil") { requests.rename(session) }
+        Button("Ask About This Meeting…", systemImage: "questionmark.bubble") { assistant.askAbout(session.id) }.disabled(session.transcript.isEmpty)
         Button("Read It Again", systemImage: "sparkles") { assistant.understand(session.id) }.disabled(session.transcript.isEmpty)
         Divider()
         // The old transcript is kept as a file beside the recording every time.
         Section("Transcript") {
-            Button("Improve With Every Recogniser", systemImage: "wand.and.sparkles") { engine.deepTranscripts?.enqueue(session.id) }
+            Button("Improve With Every Recogniser", systemImage: "wand.and.sparkles") { engine.deepTranscripts?.enqueue(session.id, asked: true) }
                 .disabled(engine.deepTranscripts?.isAvailable != true || session.tracks.isEmpty)
             Button(session.transcript.isEmpty ? "Write It Down" : "Write It Down Again", systemImage: "text.badge.plus") { transcribe(separately: false) }.disabled(!canTranscribe)
+            if !engine.store.archivedTranscriptURLs(for: session.id).isEmpty {
+                Button("Put Back the Earlier Transcript", systemImage: "arrow.uturn.backward") { engine.putBackTranscript(of: session.id) }.disabled(engine.state.isActive)
+            }
             Button("Write Down Each Side Separately", systemImage: "person.2") { transcribe(separately: true) }.disabled(!canTranscribe || !hasBothSides)
         }
         Divider()

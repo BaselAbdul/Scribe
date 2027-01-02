@@ -40,5 +40,8 @@ enum Sample {
         return String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
     }
 
+    /// What a part was about.
+    static let part = #"{"title":"The release","gist":"They talked about the release.","kind":"work"}"#
+
     static func items(_ items: [String]) -> String { "{\"items\":[\(items.joined(separator: ","))]}" }
 }

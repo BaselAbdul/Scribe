@@ -89,6 +89,26 @@ else
     exit 1
 fi
 
+# What Scribe can do for Siri and Shortcuts. Xcode writes this description for its own
+# projects. Here the one file with the actions is compiled by itself, and Apple's tool reads
+# what the compiler found in it. Without it Scribe works, and those two do not know it.
+INTENTS="$(mktemp -d)"
+XCODE="$(xcode-select -p)"
+echo '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutProviding","AppShortcutsProvider","AnyResolverProviding","AppIntentsPackage","DynamicOptionsProvider"]' > "$INTENTS/protocols.json"
+echo "$REPO_ROOT/Sources/ScribeApp/MacIntents.swift" > "$INTENTS/sources.txt"
+echo "$INTENTS/MacIntents.swiftconstvalues" > "$INTENTS/values.txt"
+if (cd "$INTENTS" && swiftc -parse-as-library -swift-version 6 -target "$DEPLOY_TARGET" -module-name ScribeApp -emit-object "$REPO_ROOT/Sources/ScribeApp/MacIntents.swift" -o MacIntents.o \
+        -Xfrontend -const-gather-protocols-file -Xfrontend protocols.json -emit-const-values -emit-const-values-path MacIntents.swiftconstvalues \
+    && xcrun appintentsmetadataprocessor --output "$APP/Contents/Resources" --toolchain-dir "$XCODE/Toolchains/XcodeDefault.xctoolchain" --module-name ScribeApp \
+        --sdk-root "$(xcrun --sdk macosx --show-sdk-path)" --xcode-version "$(xcodebuild -version | awk '/Build/ {print $3}')" --platform-family macOS --deployment-target 14.4 \
+        --target-triple "$DEPLOY_TARGET" --source-file-list sources.txt --swift-const-vals-list values.txt --force --no-app-shortcuts-localization) > "$INTENTS/log" 2>&1 \
+    && [ -f "$APP/Contents/Resources/Metadata.appintents/extract.actionsdata" ]; then
+    echo "    embedded the actions for Siri and Shortcuts"
+else
+    echo "    warning: Siri and Shortcuts will not know Scribe"; tail -3 "$INTENTS/log"
+fi
+rm -rf "$INTENTS"
+
 # The deep transcript helper: a separate program in a package of its own, because
 # its libraries need a newer macOS than Scribe does. Scribe works without it and
 # says so, which is why a helper that does not build is a warning here.
@@ -186,9 +206,10 @@ esac
 MINOS="$(vtool -show-build-version "$APP/Contents/MacOS/Scribe" 2>/dev/null \
          | awk '/minos/ {print $2}')"
 echo "    Mach-O minos: ${MINOS:-unknown}"
-# Built with an older SDK stamp, macOS draws the app the old way, with no glass.
+# Built with an older SDK stamp, macOS draws the app the old way, with no glass. The recorder
+# without a window has nothing to draw.
 SDK_STAMP="$(vtool -show-build-version "$APP/Contents/MacOS/Scribe" 2>/dev/null | awk '/ sdk/ {print $2}')"
-case "${SDK_STAMP:-}" in 26.*|27.*) : ;; *) echo "error: the SDK stamp is '$SDK_STAMP'; the app would be drawn without glass"; exit 1 ;; esac
+case "$PRODUCT:${SDK_STAMP:-}" in Scribe:26.*|Scribe:27.*) : ;; ScribeVerify:*) : ;; *) echo "error: the SDK stamp is '$SDK_STAMP'; the app would be drawn without glass"; exit 1 ;; esac
 case "${MINOS:-}" in
     14.*|15.*|16.*|26.*) : ;;
     *) echo "    WARNING: minos $MINOS may be newer than this OS; `open` can fail with -10825" ;;

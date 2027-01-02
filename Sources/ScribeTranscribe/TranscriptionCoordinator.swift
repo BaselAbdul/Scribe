@@ -358,7 +358,6 @@ public final class TranscriptionCoordinator {
         // the first Hindustani utterance, this is needed for the first *second*
         // of audio. Starting without it would route the opening of the recording
         // on the slow signal it exists to replace.
-        statusMessage = "Loading the language detector…"
         await prepareLanguageID()
         resetRouter()
 
@@ -371,7 +370,6 @@ public final class TranscriptionCoordinator {
         // hang — and this app has a history of failures that looked exactly
         // like success, so an unexplained wait is a failure mode in its own
         // right.
-        statusMessage = "Reserving speech resources…"
         let apple = AppleSpeechEngine(locale: Locale(identifier: "en_US"),
                                       source: source,
                                       contextualStrings: englishVocabulary)
@@ -487,8 +485,7 @@ public final class TranscriptionCoordinator {
                 \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public) \
                 — routing falls back to Apple's confidence signal
                 """)
-            statusMessage = "Language switching will use the slower confidence signal: "
-                          + error.localizedDescription
+            statusMessage = "A change of language is noticed a few seconds later than usual."
             isLanguageIDActive = false
             return
         }
@@ -521,31 +518,26 @@ public final class TranscriptionCoordinator {
     private func fetchLanguageIDModelInBackground() {
         guard settings.automaticallyFetchLanguageIDModel, WhisperEngine.isAvailable else {
             note("no language-ID model installed; routing on Apple's confidence instead")
-            statusMessage = "Language switching is using Apple's confidence signal, which is "
-                          + "about three seconds slower. Download the language-detection "
-                          + "model to speed it up."
+            statusMessage = "A change of language is noticed about three seconds late. The small language model in Settings, Transcription, makes it quicker."
             return
         }
         guard languageIDLoadTask == nil else { return }
         let wanted = LanguageIDModel.model(id: settings.languageIDModelID) ?? .tiny
         note("fetching \(wanted.displayName) (\(wanted.formattedSize)) for faster switching")
-        statusMessage = "Language switching is using the slower confidence signal while the "
-                      + "\(wanted.formattedSize) language-detection model downloads."
+        statusMessage = "A small model that tells languages apart is being downloaded (\(wanted.formattedSize)). Recording goes on."
         languageIDLoadTask = Task { [weak self] in
             guard let self else { return }
             do {
                 _ = try await self.modelStore.download(wanted)
                 await MainActor.run {
-                    self.statusMessage = "Language-detection model installed; the next recording "
-                                       + "will switch languages about three seconds sooner."
+                    self.statusMessage = nil
                 }
             } catch is CancellationError {
                 return
             } catch {
                 await MainActor.run {
                     self.log.error("language-ID download failed: \(error.localizedDescription)")
-                    self.statusMessage = "Could not fetch the language-detection model, so "
-                                       + "language switching will stay on the slower signal."
+                    self.statusMessage = "The small language model could not be downloaded. A change of language is noticed about three seconds late."
                 }
             }
         }
@@ -795,8 +787,7 @@ public final class TranscriptionCoordinator {
             guard let model = await self.modelStore.resolvedModel(preferring: preferred),
                   let url = await self.modelStore.installedURL(for: model) else {
                 await MainActor.run {
-                    self.statusMessage = "No whisper model is downloaded, so Urdu and Hindi will "
-                                       + "come back romanized rather than in native script."
+                    self.statusMessage = "Without the speech model, Urdu and Hindi are written in Roman letters."
                 }
                 return
             }
@@ -807,8 +798,7 @@ public final class TranscriptionCoordinator {
             } catch {
                 await MainActor.run {
                     self.log.error("whisper unavailable: \(error.localizedDescription)")
-                    self.statusMessage = "Urdu and Hindi will stay romanized: "
-                                       + error.localizedDescription
+                    self.statusMessage = "The speech model could not be started, so Urdu and Hindi are written in Roman letters for now."
                 }
                 return
             }
@@ -1057,7 +1047,7 @@ public final class TranscriptionCoordinator {
             return
         }
         recogniserRestarts += 1
-        statusMessage = "Restarting live transcription…"
+        statusMessage = "Listening again in a moment. The sound is being recorded all the time."
 
         drainTask?.cancel()
         drainTask = nil
@@ -1722,8 +1712,7 @@ public final class TranscriptionCoordinator {
 
         guard language.isHindustani, let engine = whisperEngine else { return }
         guard let slice = history.slice(from: segment.startMediaTime, to: segment.endMediaTime) else {
-            statusMessage = "That audio is no longer in memory, so it cannot be re-transcribed live. "
-                          + "Re-transcribe the saved session instead."
+            statusMessage = "This was too long ago to be written again now. It can be done in Meetings afterwards."
             return
         }
         let utterance = Utterance(samples: slice.samples,
@@ -1747,7 +1736,7 @@ public final class TranscriptionCoordinator {
             metrics.whisperLastSeconds = run.inferenceSeconds
             metrics.whisperTotalSeconds += run.inferenceSeconds
         } catch {
-            statusMessage = "Could not re-transcribe that segment: \(error.localizedDescription)"
+            statusMessage = "That line could not be written again. It can be done in Meetings afterwards."
         }
     }
 
@@ -1766,6 +1755,15 @@ public final class TranscriptionCoordinator {
         case nativeScript = "converting to native script"
         case releasingEngines = "releasing the engines"
         case done = "done"
+
+        /// For somebody who waits for it.
+        public var explanation: String? {
+            switch self {
+            case .drainingAudio, .finalisingRecogniser: "Listening to the end"
+            case .applyingVotes, .nativeScript: "Putting each line into its own letters"
+            case .releasingEngines, .done: nil
+            }
+        }
     }
 
     /// The phase `finish()` is currently in, or `nil` when it is not running.
@@ -1837,7 +1835,6 @@ public final class TranscriptionCoordinator {
             await whisperLoadTask?.value
             followTask?.cancel()
             await followTask?.value
-            statusMessage = "Whisper is writing the last words…"
             await followOnce(toTheEnd: true)
         }
         flushWhisperBatch(engine: whisperEngine)
@@ -1848,14 +1845,11 @@ public final class TranscriptionCoordinator {
         let outstanding = Array(whisperTasks.values)
         finishPendingCorrections = outstanding.count
         if !outstanding.isEmpty {
-            statusMessage = "Finishing \(outstanding.count) native-script correction(s)…"
+            statusMessage = nil
         }
         for task in outstanding {
             _ = await task.value
             finishPendingCorrections = max(0, finishPendingCorrections - 1)
-            if finishPendingCorrections > 0 {
-                statusMessage = "Finishing \(finishPendingCorrections) native-script correction(s)…"
-            }
         }
         finishPendingCorrections = 0
 
@@ -2248,8 +2242,8 @@ public final class TranscriptionCoordinator {
         state = .running
         let reader = WhisperReader(engine: engine, detector: languageID, vocabulary: settings.vocabulary, script: settings.scriptPreference, source: source, pinned: pinnedLanguage, witness: Self.witness(earlier))
         earlier = []
-        let lines = try? await reader.read(samples) { fraction in
-            Task { @MainActor [weak self] in if self?.reprocessingProgress != nil { self?.reprocessingProgress = fraction } }
+        let lines = try? await reader.read(samples) { [weak self] fraction in
+            Task { @MainActor in if self?.reprocessingProgress != nil { self?.reprocessingProgress = fraction } }
         }
         metrics.whisperInferences = await engine.inferenceCount
         metrics.whisperTotalSeconds = await engine.totalInferenceSeconds

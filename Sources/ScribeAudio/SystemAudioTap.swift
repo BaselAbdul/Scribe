@@ -165,10 +165,30 @@ public final class SystemAudioTap: @unchecked Sendable {
         installDefaultDeviceListener()
     }
 
+    /// Nothing, except in the recording tests that run with nobody there: what the stand-in
+    /// microphone is given to hear is played by a process, and is not part of the call.
+    private static func unheard() -> [AudioObjectID] {
+        guard var process = PlayedSound.launchArgument("--not-the-call").flatMap(pid_t.init) else { return [] }
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var object = AudioObjectID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioObjectID>.size)
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                                UInt32(MemoryLayout<pid_t>.size), &process, &size, &object)
+        return status == noErr && object != kAudioObjectUnknown ? [object] : []
+    }
+
     private func startLocked() throws {
+        if let played = PlayedSound.call {
+            channelCount = Int(played.format.channelCount)
+            sampleRate = played.format.sampleRate
+            resampler = try CallAudioResampler(rate: sampleRate, channels: channelCount)
+            played.start { [weak self] in self?.handleInput($0.audioBufferList, at: mach_absolute_time()) }
+            return
+        }
+
         // 1. Describe a global tap that excludes nothing, left unmuted so the
         //    user still hears the meeting they are recording.
-        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: Self.unheard())
         tapUUID = UUID()
         description.uuid = tapUUID
         description.name = "Scribe System Audio Tap"
@@ -321,6 +341,7 @@ public final class SystemAudioTap: @unchecked Sendable {
     /// aggregate, then destroy the tap. Skipping any step leaks a HAL object
     /// that survives the process and interferes with the next run.
     private func stopLocked() {
+        if let played = PlayedSound.call { return played.stop() }
         stopWatchingRate()
         if aggregateID != AudioObjectID(kAudioObjectUnknown), let procID {
             AudioDeviceStop(aggregateID, procID)

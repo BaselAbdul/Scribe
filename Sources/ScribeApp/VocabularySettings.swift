@@ -41,15 +41,15 @@ struct VocabularySettings: View {
 
                 if let rejection {
                     Label(rejection.explanation, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
+                        .font(.sized(.caption))
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } header: {
-                Text("Custom vocabulary")
+                Text("Names and words Scribe should know")
             } footer: {
                 Text(explanation)
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -57,8 +57,8 @@ struct VocabularySettings: View {
             Section {
                 let terms = settings.vocabulary.terms(for: language)
                 if terms.isEmpty {
-                    Text("No \(language.displayName) terms yet.")
-                        .font(.caption)
+                    Text("Nothing yet.")
+                        .font(.sized(.caption))
                         .foregroundStyle(.secondary)
                 }
                 ForEach(terms) { term in
@@ -72,15 +72,13 @@ struct VocabularySettings: View {
                     }
                 }
                 if terms.count > Vocabulary.maximumTermsPerPrompt {
-                    Text("Only the first \(Vocabulary.maximumTermsPerPrompt) terms are used for "
-                         + "each recording; a longer list slows every recording down and makes "
-                         + "the recogniser more likely to hear words that were not said.")
-                        .font(.caption)
+                    Text("The first \(Vocabulary.maximumTermsPerPrompt) are used. With more, Scribe starts to hear words that nobody said.")
+                        .font(.sized(.caption))
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } header: {
-                Text("\(language.displayName) terms")
+                Text("In \(language.displayName)")
             }
         }
         .formStyle(.grouped)
@@ -95,10 +93,7 @@ struct VocabularySettings: View {
     }
 
     private var explanation: String {
-        "Terms must be written in the language's own script. This is not tidiness: the "
-        + "recogniser takes these words as an example of how this recording is written, so a "
-        + "Latin-script name in the Urdu list would make the whole recording come back in "
-        + "Latin letters instead of Nastaliq. Add each name to every language you say it in."
+        "Write each word in the letters of its language: an Urdu word in Urdu letters. Add a name to every language you say it in. What you correct in a transcript is learned by itself."
     }
 
     private func add() {

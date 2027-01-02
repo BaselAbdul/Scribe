@@ -1,5 +1,6 @@
 import ScribeAudio
 import ScribeCore
+import ScribeUI
 import SwiftUI
 
 /// Every command, in the menu bar, where people look for commands.
@@ -23,6 +24,10 @@ struct ScribeCommands: Commands {
             ForEach(Array(MainWindowView.Pane.allCases.enumerated()), id: \.element) { index, pane in
                 Button(pane.title) { engine.settings.selectedPane = pane.rawValue }.keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
             }
+            Divider()
+            Button("Larger Text") { TextScale.shared.grow() }.keyboardShortcut("+").disabled(!TextScale.shared.canGrow)
+            Button("Smaller Text") { TextScale.shared.shrink() }.keyboardShortcut("-").disabled(!TextScale.shared.canShrink)
+            Button("Normal Text") { TextScale.shared.reset() }.keyboardShortcut("0").disabled(TextScale.shared.factor == 1)
             Divider()
         }
         CommandGroup(replacing: .textEditing) {

@@ -10,6 +10,8 @@ public struct MeetingText: Sendable {
     public var startedAt: Date
     public var speech: [SpeechSpan]?
     private var timeline: RecordingTimeline?
+    /// When each screen was last still there.
+    private(set) var shownUntil: [UUID: TimeInterval] = [:]
 
     init(lines: [EvidenceLine], people: [SessionPerson], duration: TimeInterval, startedAt: Date, speech: [SpeechSpan]?) {
         self.lines = lines
@@ -52,6 +54,7 @@ public struct MeetingText: Sendable {
                   duration: session.duration, startedAt: session.createdAt,
                   speech: deep?.sessionID == session.id ? deep?.spans : nil)
         timeline = session.timeline
+        shownUntil = Dictionary((session.screenText ?? []).map { ($0.id, $0.lastSeenMediaTime) }, uniquingKeysWith: max)
     }
 
     /// The same meeting with one person's short lines run together, and what each new
@@ -63,7 +66,7 @@ public struct MeetingText: Sendable {
         var joined: [EvidenceLine] = [], parts: [UUID: [EvidenceLine]] = [:]
         for line in lines {
             if let last = joined.last, last.origin == .speech, line.origin == .speech, last.speakerID == line.speakerID, !last.isUnclear, !line.isUnclear,
-               line.start - last.end < 1.5, last.text.count + line.text.count < 240 {
+               line.start - last.end < 1.5, line.end - last.start <= 25, last.text.count + line.text.count < 240 {
                 joined[joined.count - 1].text += " " + line.text
                 joined[joined.count - 1].end = max(last.end, line.end)
                 parts[last.id, default: []].append(line)

@@ -46,6 +46,29 @@ public struct ModelSet: Sendable, Equatable {
     /// Writes down what is said.
     public static let writing = ModelSet(files: [ModelFile(WhisperModel.recommended)])
 
+    /// The ear for sentences in two languages: Tara, converted by `Scripts/convert-tara.py`.
+    ///
+    /// `nil` on a Mac with too little memory for it beside everything else. There Whisper
+    /// goes on doing it alone.
+    public static let hearing = hearing(memory: ProcessInfo.processInfo.physicalMemory)
+    static func hearing(memory: UInt64) -> ModelSet? {
+        let gigabytes = memory / 1_073_741_824, from = "https://github.com/BaselAbdul/Scribe/releases/download/models-1/"
+        if gigabytes < 12 { return nil }
+        let (name, size, sum): (String, Int64, String) = gigabytes > 16
+            ? ("ggml-tara-q8_0.bin", 1_656_538_283, "6a52b543859b309f8d044d0fc4e83a8fc524497445bf44c646f7ac36b0724a3b")
+            : ("ggml-tara-q5_0.bin", 1_081_140_203, "09f2e2b5c29993a9d584aff087ef8d3df803382e3b224ccb2159b7df87af12f4")
+        return ModelSet(files: [ModelFile(fileName: name, displayName: "the ear for two languages", byteCount: size, sha256: sum, url: URL(string: from + name)!)])
+    }
+
+    /// Puts words and sounds that mean the same near each other, for Ask. EmbeddingGemma 2.
+    public static let meaning = ModelSet(files: from("ggml-org/embeddinggemma-2-GGUF", "6ea3e3a309d12a4779cfda98b8c19800d2d5da71", to: "meaning", "search by meaning", [
+        ("embeddinggemma-2-Q8_0.gguf", 309_855_456, "2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135"),
+        ("mmproj-embeddinggemma-2-Q8_0.gguf", 554_821_056, "0531309472a6bc6f4b146c3736eee7795ec9db1903c25490d3c937490cef6dd8"),
+    ]))
+
+    /// Where it is fetched from, to be said before anybody presses Download.
+    public var host: String { Set(files.compactMap { $0.url.host() }).sorted().joined(separator: " and ") }
+
     /// Listens a second time, tells people apart and takes the call out of the microphone.
     /// The licences are in THIRD_PARTY_NOTICES.md.
     public static let improving = ModelSet(files: [ModelFile(LanguageIDModel.tiny)]
@@ -137,14 +160,17 @@ public final class ModelFetcher {
 
     public func cancel() { Task { work?.cancel(); await store.cancelDownload() } }
 
+    /// What of the set is there, in bytes.
+    @ObservationIgnored private var done: Int64 = 0
+
     func fetch() async {
         problem = nil
         let missing = set.missing(in: folder), total = Double(max(1, set.byteCount))
-        var done = set.byteCount - missing.reduce(0) { $0 + $1.byteCount }
+        done = set.byteCount - missing.reduce(0) { $0 + $1.byteCount }
         fraction = Double(done) / total
         let updates = Task { [weak self, store] in
             for await update in await store.progressUpdates() {
-                if case .downloading(_, let written, _, _) = update { self?.fraction = min(1, Double(done + written) / total) }
+                if case .downloading(_, let written, _, _) = update { if let self { self.fraction = min(1, Double(self.done + written) / total) } }
             }
         }
         defer { updates.cancel(); fraction = nil; look() }

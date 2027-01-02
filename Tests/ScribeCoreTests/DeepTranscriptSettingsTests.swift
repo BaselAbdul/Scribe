@@ -7,12 +7,26 @@ import Testing
 @MainActor
 struct DeepTranscriptSettingsTests {
 
-    func makeDefaults() -> UserDefaults { UserDefaults(suiteName: "scribe.deep.\(UUID().uuidString)")! }
+    func makeDefaults() -> UserDefaults { UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe.deep.\(UUID().uuidString)")! }
 
     /// Off until it has been measured against transcripts a person corrected.
-    @Test("It is off until somebody turns it on")
-    func offByDefault() {
-        #expect(Settings(defaults: makeDefaults()).deepTranscript == .off)
+    @Test("It is on until somebody turns it off")
+    func onByDefault() {
+        #expect(Settings(defaults: makeDefaults()).deepTranscript == .automatic)
+    }
+
+    /// Every settings file had it, and nobody had chosen it.
+    @Test("An \"off\" that an older Scribe wrote is not a choice, and one that is made is kept")
+    func oldOffIsNoChoice() {
+        let defaults = makeDefaults()
+        defaults.set("off", forKey: "deepTranscript")
+        let settings = Settings(defaults: defaults)
+        #expect(settings.deepTranscript == .automatic)
+        // Saving something else does not make a choice of it either.
+        settings.selectedPane = "ask"
+        #expect(Settings(defaults: defaults).deepTranscript == .automatic && defaults.object(forKey: "improveAfterMeeting") == nil)
+        settings.deepTranscript = .off
+        #expect(Settings(defaults: defaults).deepTranscript == .off)
     }
 
     @Test("The choice survives a relaunch", arguments: DeepTranscriptMode.allCases)
@@ -22,11 +36,11 @@ struct DeepTranscriptSettingsTests {
         #expect(Settings(defaults: defaults).deepTranscript == mode)
     }
 
-    @Test("A value this build does not know is off")
-    func unknownIsOff() {
+    @Test("A value this build does not know is no choice")
+    func unknownIsNoChoice() {
         let defaults = makeDefaults()
-        defaults.set("hourly", forKey: "deepTranscript")
-        #expect(Settings(defaults: defaults).deepTranscript == .off)
+        defaults.set("hourly", forKey: "improveAfterMeeting")
+        #expect(Settings(defaults: defaults).deepTranscript == .automatic)
     }
 
     @Test("Automatic covers meetings, not everything overheard all day")

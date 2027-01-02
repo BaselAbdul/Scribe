@@ -13,24 +13,37 @@ public enum Space {
     public static let hair: CGFloat = 4, small: CGFloat = 8, medium: CGFloat = 12, large: CGFloat = 16
     public static let wide: CGFloat = 24, huge: CGFloat = 32
     /// Inside a card.
+    #if os(macOS)
+    public static let card: CGFloat = 24
+    #else
     public static let card: CGFloat = 20
+    #endif
     /// Lines longer than this are hard to follow back to the start of the next.
     public static let readingWidth: CGFloat = 680
 }
 
-/// Sizes for what is read. Fixed on the Mac, where the system has no text size of its
-/// own, and following the user's choice on the phone.
+/// Sizes for what is read. Chosen with Command-Plus on the Mac, where the system has no text
+/// size of its own, and following the user's choice on the phone.
 public enum TextSize {
+    /// A size in the scale that was chosen.
+    public static func points(_ size: CGFloat) -> CGFloat { (size * TextScale.shared.factor).rounded() }
     #if os(macOS)
-    public static let finding = Font.system(size: 14), strongFinding = Font.system(size: 14, weight: .medium)
-    public static let small = Font.system(size: 12), strongSmall = Font.system(size: 12, weight: .medium)
-    public static let brief = Font.system(size: 17, design: .serif), section = Font.system(size: 13, weight: .semibold)
-    static let findingPoints: CGFloat = 14, smallPoints: CGFloat = 12
+    public static var finding: Font { .sized(14) }
+    public static var strongFinding: Font { .sized(14, weight: .medium) }
+    public static var small: Font { .sized(12) }
+    public static var strongSmall: Font { .sized(12, weight: .medium) }
+    public static var brief: Font { .sized(17, design: .serif) }
+    public static var section: Font { .sized(13, weight: .semibold) }
+    public static var note: Font { .sized(15, weight: .semibold) }
+    public static var answer: Font { .sized(15, design: .serif) }
+    static var findingPoints: CGFloat { points(14) }
+    static var smallPoints: CGFloat { points(12) }
     public static let target: CGFloat = 28
     #else
     public static let finding = Font.body, strongFinding = Font.body.weight(.medium)
     public static let small = Font.subheadline, strongSmall = Font.subheadline.weight(.medium)
     public static let brief = Font.system(.title3, design: .serif), section = Font.subheadline.weight(.semibold)
+    public static let note = Font.body.weight(.semibold), answer = Font.system(.body, design: .serif)
     static let findingPoints: CGFloat = 17, smallPoints: CGFloat = 15
     public static let target: CGFloat = 44
     #endif
@@ -274,7 +287,7 @@ public struct InkButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         let isLarge = size == .large || size == .extraLarge, isDark = scheme == .dark
         configuration.label
-            .font(.system(size: Self.points(size), weight: .semibold))
+            .font(.sized(Self.points(size), weight: .semibold))
             .foregroundStyle(Palette.paper)
             .padding(.horizontal, isLarge ? 18 : 12)
             .frame(minHeight: Self.height(size))

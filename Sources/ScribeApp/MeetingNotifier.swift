@@ -106,7 +106,8 @@ final class MeetingNotifier: NSObject, UNUserNotificationCenterDelegate {
 
         let content = UNMutableNotificationContent()
         content.title = "\(offer.appName) just opened the microphone"
-        content.body = "Record this meeting?"
+        let what = offer.title.map { "\u{201C}\($0)\u{201D}" } ?? "this meeting"
+        content.body = offer.startsIn == nil ? "Record \(what)?" : "Scribe is about to record \(what) by itself. Choose Not Now if it should not."
         content.categoryIdentifier = Self.categoryIdentifier
         content.sound = .default
         content.interruptionLevel = .timeSensitive
@@ -118,6 +119,17 @@ final class MeetingNotifier: NSObject, UNUserNotificationCenterDelegate {
                 self?.log.error("could not deliver meeting offer: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// One side of a recording is silent. Worth interrupting for, because afterwards nothing
+    /// can be done about it.
+    func present(_ notice: TrackHealth.Notice) {
+        let content = UNMutableNotificationContent()
+        content.title = notice.title
+        content.body = notice.advice
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "track-\(notice.rawValue)", content: content, trigger: nil))
     }
 
     /// Delivers the proposal to stop, once the call appears to be over.

@@ -9,7 +9,11 @@ import SwiftUI
 /// command that failed is the one thing here that the user has to act on.
 struct WatchRootView: View {
     enum Page: Hashable { case listen, phone }
+    #if DEBUG
+    @State private var page = UserDefaults.standard.bool(forKey: "ShowPhone") ? Page.phone : .listen
+    #else
     @State private var page = Page.listen
+    #endif
 
     var body: some View {
         TabView(selection: $page) {
@@ -29,7 +33,8 @@ struct PhoneRemoteScreen: View {
         ScrollView {
             VStack(spacing: 10) {
                 header
-                elapsed
+                // A clock that stands at nothing says nothing.
+                if remote.hasHeardFromPhone, remote.snapshot.state != .idle { elapsed }
                 // Only when the state behind it is fresh. A meter drawn from a
                 // snapshot half a minute old says nothing about whether the
                 // microphone is hearing anything now, and a stale meter is
@@ -41,7 +46,7 @@ struct PhoneRemoteScreen: View {
                 transport
                 activity
             }
-            .padding(.horizontal, 4)
+            .padding(.leading, 4).padding(.trailing, 8)
         }
         .navigationTitle("iPhone")
         .containerBackground(for: .navigation) { WatchWash() }
@@ -69,13 +74,13 @@ struct PhoneRemoteScreen: View {
     }
 
     private var stateLabel: String {
-        guard remote.hasHeardFromPhone else { return "No contact" }
+        guard remote.hasHeardFromPhone else { return "No answer yet" }
         switch remote.snapshot.state {
         // Deliberately "Ready", not "Standby" or anything that could be read as
         // capturing. The banner below explains what standby is; the headline's
         // job is to be unmistakable at a glance, and the only glanceable
         // distinction that matters is recording versus not.
-        case .idle: return remote.snapshot.isArmed ? "Ready" : "Idle"
+        case .idle: return remote.snapshot.isArmed ? "Ready" : "Not recording"
         case .recording: return "Recording"
         case .paused: return remote.snapshot.awaitingManualResume ? "Interrupted" : "Paused"
         case .stopping: return "Saving"
@@ -145,9 +150,8 @@ struct PhoneRemoteScreen: View {
     /// walking back to the phone, the other by looking at it.
     private var staleCaption: String {
         let age = Int(Date().timeIntervalSince(remote.receivedAt))
-        let phrase = age < 120 ? "\(age)s ago" : "\(age / 60) min ago"
-        let seen = "last confirmed \(phrase)"
-        return remote.isReachable ? seen : "iPhone out of range — \(seen)"
+        let phrase = age < 120 ? "\(age) seconds ago" : "\(age / 60) minutes ago"
+        return remote.isReachable ? "As it was \(phrase)" : "Too far from your iPhone. As it was \(phrase)"
     }
 
     // MARK: Standby
@@ -170,7 +174,7 @@ struct PhoneRemoteScreen: View {
         VStack(spacing: 3) {
             HStack(spacing: 5) {
                 Image(systemName: "dot.radiowaves.left.and.right")
-                Text("Standby")
+                Text("Your iPhone is waiting")
                     .font(.caption.weight(.semibold))
                 Spacer()
                 if let remaining = remote.snapshot.armed?.idleRemaining, remaining > 0 {
@@ -183,8 +187,8 @@ struct PhoneRemoteScreen: View {
             .foregroundStyle(.primary)
 
             Text(remote.snapshot.state == .recording
-                 ? "Mic held open. This recording is being saved."
-                 : "Mic held open. Nothing is being recorded.")
+                 ? "This recording is being saved."
+                 : "Nothing is being recorded until you press Record.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)
@@ -251,7 +255,7 @@ struct PhoneRemoteScreen: View {
                     // Record rather than beside it because releasing the
                     // microphone is not a transport control and should not be
                     // reachable by a mis-aimed thumb going for Record.
-                    button("Standby Off", systemImage: "stop.circle",
+                    button("Stop Waiting", systemImage: "stop.circle",
                            tint: .secondary, command: .disarm)
                 }
             }
@@ -296,8 +300,8 @@ struct PhoneRemoteScreen: View {
     private var deliveryWarning: some View {
         if remote.hasHeardFromPhone, !remote.isConfirmed {
             Text(remote.isReachable
-                 ? "Your iPhone has gone quiet — commands may not reach it."
-                 : "iPhone out of range — commands will not reach it.")
+                 ? "Your iPhone does not answer. This may not reach it."
+                 : "Your iPhone is too far away. This will not reach it.")
                 .font(.caption2)
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.center)
@@ -332,7 +336,7 @@ struct PhoneRemoteScreen: View {
         guard remote.hasHeardFromPhone else { return nil }
         if remote.snapshot.isArmed { return nil }
         if remote.snapshot.phoneWasForeground, remote.isConfirmed { return nil }
-        return "iPhone is closed. Open Scribe there, or turn on Standby to record from here."
+        return "Scribe is closed on your iPhone. Open it there, or let this watch listen."
     }
 
     private var isSending: Bool {
@@ -349,13 +353,13 @@ struct PhoneRemoteScreen: View {
         switch remote.activity {
         case .idle:
             if !remote.hasHeardFromPhone {
-                note("Waiting for your iPhone. Open Scribe there if this stays.",
+                note("Open Scribe on your iPhone if this stays.",
                      systemImage: "iphone.slash", tint: .secondary)
             } else if !remote.isReachable {
                 // Worth saying even when nothing has failed yet: it tells the
                 // user that the button they are about to press will not work,
                 // before they press it and stop trusting the app.
-                note("iPhone out of range.", systemImage: "wifi.slash", tint: .secondary)
+                note("Your iPhone is too far away.", systemImage: "wifi.slash", tint: .secondary)
             }
 
         case .sending(let command):
@@ -401,7 +405,7 @@ struct PhoneRemoteScreen: View {
         case .resume: "Resuming…"
         case .stop: "Stopping…"
         case .refresh: "Checking…"
-        case .disarm: "Turning standby off…"
+        case .disarm: "Letting it go…"
         }
     }
 
@@ -424,7 +428,7 @@ struct PhoneRemoteScreen: View {
                 ? "Stopped. Your iPhone is still saving it."
                 : "Saved on your iPhone."
         case .refresh: "Up to date."
-        case .disarm: "Standby off. Your iPhone released the microphone."
+        case .disarm: "Your iPhone no longer waits."
         }
     }
 }

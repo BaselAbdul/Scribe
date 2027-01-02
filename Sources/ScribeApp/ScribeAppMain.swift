@@ -39,8 +39,8 @@ struct ScribeAppMain: App {
         _assistant = State(initialValue: Assistant(engine: engine))
     }
 
-    var body: some Scene {
-        Window("Scribe", id: WindowID.main) {
+    private var mainWindow: some Scene {
+        let window = Window("Scribe", id: WindowID.main) {
             MainWindowView()
                 .environment(engine)
                 .environment(assistant)
@@ -51,6 +51,13 @@ struct ScribeAppMain: App {
         }
         .defaultSize(width: 1120, height: 740)
         .commands { ScribeCommands(engine: engine) }
+        // Opened by the Mac, it stays in the menu bar until somebody wants to see it. Before
+        // macOS 15 a window cannot be held back, and is closed as soon as it is there.
+        if #available(macOS 15, *) { return window.defaultLaunchBehavior(LoginItem.isLoginStart ? .suppressed : .automatic) } else { return window }
+    }
+
+    var body: some Scene {
+        mainWindow
 
         // The menu bar item is the surface that matters during a meeting:
         // start, pause and stop without leaving the call window. `.window`
@@ -64,7 +71,10 @@ struct ScribeAppMain: App {
         MenuBarExtra {
             MenuBarPanel(engine: engine, assistant: assistant).toggleStyle(.ink).tint(Palette.ink)
         } label: {
+            // Also here, because there may be no window to do it.
             MenuBarLabel(engine: engine)
+                .onAppear { appDelegate.attach(engine, assistant) }
+                .modifier(MainWindowReopener(delegate: appDelegate))
         }
         .menuBarExtraStyle(.window)
 
@@ -111,7 +121,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var openMainWindow: (() -> Void)?
 
     func provideMainWindowOpener(_ open: @escaping () -> Void) {
-        openMainWindow = open
+        openMainWindow = {
+            // With a window it is an app like any other, with a place in the Dock.
+            NSApp.setActivationPolicy(.regular)
+            open()
+        }
     }
 
     /// Launching Scribe again while it is already running — from Finder, the
@@ -169,6 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.meetingEndWithdrawer = { [weak meetingNotifier] identifier in
             meetingNotifier?.withdraw(identifier)
         }
+        engine.trackNoticePresenter = { [weak meetingNotifier] in meetingNotifier?.present($0) }
         engine.refreshMeetingDetection()
         // Registered whether or not a recording is running: the key has to be
         // live the moment one starts, and it needs no permission to hold.
@@ -182,12 +197,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard assistant?.openFromSpotlight(userActivity) == true else { return false }
+        openMainWindow?()
+        NSApp.activate()
+        return true
+    }
+
     let meetingNotifier = MeetingNotifier()
     let markerHotKey = MarkerHotKey()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // A normal windowed app with an additive menu bar item, not an agent.
-        NSApp.setActivationPolicy(.regular)
+        NSApp.setActivationPolicy(LoginItem.isLoginStart ? .accessory : .regular)
+        if LoginItem.isLoginStart, #unavailable(macOS 15) {
+            Task { @MainActor in NSApp.windows.filter { $0.title == "Scribe" }.forEach { $0.close() } }
+        }
 
         // Cmd-Q ends in AppKit's own `exit(0)`, which is far below anything
         // Scribe controls and which runs the C++ static destructors that free
@@ -230,26 +255,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return .terminateNow
         }
-        if engine.state.canStop { engine.stop() }
         Task {
-            // Bounded so a stuck finalisation cannot wedge the quit.
-            //
-            // Two waits, because two different things are at stake. The audio
-            // must be on disk before the process exits, and that is what the
-            // first loop covers — it is quick and it is not optional. The
-            // transcript's native-script pass is a refinement of a session that
-            // is already saved and playable, so it gets a generous but firm
-            // budget, and quitting inside it costs at worst some romanized text
-            // that re-transcribing the session recovers.
-            let audioDeadline = Date().addingTimeInterval(20)
-            while engine.state != .idle, Date() < audioDeadline {
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            let transcriptDeadline = Date().addingTimeInterval(30)
-            while engine.isFinalisingTranscript, Date() < transcriptDeadline {
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            await engine.releaseSpeechReservations()
+            await engine.finishBeforeQuitting()
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

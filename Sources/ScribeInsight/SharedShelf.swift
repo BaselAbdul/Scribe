@@ -56,7 +56,7 @@ public struct SharedShelf: Sendable {
         lines += (session.screenText ?? []).map { SharedMeeting.Line(who: "On screen", text: $0.text, start: $0.mediaTime, end: $0.mediaTime + 5, isScreen: true) }
         let shared = SharedMeeting(id: session.id, title: session.title, date: session.createdAt, duration: session.duration,
                                    people: people.map(\.displayName), lines: lines.sorted { $0.start < $1.start },
-                                   findings: (insights?.insights ?? []).filter { !$0.isDismissed }.map {
+                                   findings: (insights?.insights ?? []).filter { !$0.isDismissed && $0.isProminent }.map {
                                        SharedMeeting.Finding(kind: $0.kind.rawValue, text: $0.text, owner: name($0.ownerID), due: $0.dueDate, isDone: $0.state == .done, start: $0.firstHeard)
                                    })
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

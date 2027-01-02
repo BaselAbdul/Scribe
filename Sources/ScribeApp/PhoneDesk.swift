@@ -122,8 +122,9 @@ final class PhoneDesk {
                 guard let session = try? Data(contentsOf: folder.appendingPathComponent("session.json")) else {
                     return FileManager.default.fileExists(atPath: folder.path) || !FileManager.default.fileExists(atPath: store.root.path) ? nil : .gone(id)
                 }
-                let found = try? Data(contentsOf: insights.url(for: id)), now = "\(session.count)-\(session.hashValueStable)-\(found?.hashValueStable ?? 0)"
-                return now == stamp ? nil : LinkResult(id: id, stamp: now, session: session, insights: found)
+                let found = try? Data(contentsOf: insights.url(for: id)), notes = try? Data(contentsOf: folder.appendingPathComponent(NoteBook.fileName))
+                let now = "\(session.count)-\(session.hashValueStable)-\(found?.hashValueStable ?? 0)" + (notes.map { "-\($0.hashValueStable)" } ?? "")
+                return now == stamp ? nil : LinkResult(id: id, stamp: now, session: session, insights: found, notes: notes)
             }
         }
     }
@@ -157,12 +158,12 @@ struct PhoneSettings: View {
         }
         .sheet(item: $showing) { secret in
             VStack(spacing: Space.large) {
-                Text("Pair your iPhone").font(.system(size: 22, weight: .semibold, design: .serif))
+                Text("Pair your iPhone").font(.sized(22, weight: .semibold, design: .serif))
                 if let code = Self.code(secret.url) {
                     Image(nsImage: code).interpolation(.none).resizable().frame(width: 220, height: 220).padding(Space.large)
                         .background(.white, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous)).accessibilityLabel("Pairing code. Point your iPhone’s camera at it")
                 }
-                Text("Open the Camera on your iPhone, point it here, and tap the yellow label. Both have to be on the same Wi-Fi.").font(.system(size: 14)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text("Open the Camera on your iPhone, point it here, and tap the yellow label. Both have to be on the same Wi-Fi.").font(.sized(14)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 Button("Done") { showing = nil }.keyboardShortcut(.defaultAction).controlSize(.large)
             }
             .padding(Space.huge).frame(width: 400).background(Palette.ground)

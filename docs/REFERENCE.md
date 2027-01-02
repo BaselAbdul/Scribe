@@ -88,8 +88,11 @@ safe on the Watch until your iPhone has it.
 
 ## The first five minutes
 
-0. The first time, **Today** has a box called **Get Scribe ready**. Press **Download** for
-   Whisper, and **Get Ollama** for the app that runs the model which reads your meetings.
+0. The first time, **Today** has a box called **Get Scribe ready**. Press **Get Everything**
+   for Whisper and the models for careful listening, 3.3 GB in all, or **Download** and **Skip**
+   one by one. Then press **Get Ollama** for the app that runs the model which reads your
+   meetings. When it is open, come back and press **Download**: 7.7 GB, and nothing to type. While that loads, try the **sample meeting**:
+   everything in it can be played, ticked and asked about, and one press removes it.
 1. Open Scribe on your Mac and press **Record** when a meeting starts.
 2. Press **Stop** when it ends. It is the same button, in the same place.
 3. Come back in a few minutes. **Today** shows what you owe. **Meetings** shows the
@@ -109,9 +112,16 @@ point your iPhone's camera at the code.
 ### What Scribe finds
 
 A few minutes after a meeting ends, Scribe has read it on your Mac. The meeting's
-page then shows, in this order: a short summary, what you promised, what others
-promised, what was decided, open questions, risks, disagreements, facts worth
-knowing and ideas.
+page then shows, in this order: a short summary, your notes, what the meeting was about
+part by part, what you promised, what others promised, what was decided, open questions,
+risks, disagreements, facts worth knowing and ideas.
+
+**What matters comes first.** The model goes over its own list once more and puts every
+finding in one of three places: worth your time, a smaller thing, or probably misheard. The
+last two are folded at the end of the page and are never thrown away. Your own promises,
+promises with a day, and risks are never called small. **This Matters**, in a finding's **…**
+menu, brings one back, and **Not Important** puts one away. Scribe learns from both. Settings,
+Intelligence has a button that makes it forget.
 
 **Every finding shows the words that prove it**, with the time and a button that
 plays them. This is the most important thing about Scribe. A model makes mistakes,
@@ -133,14 +143,14 @@ this is put into English when you open it, or in the background, whichever comes
 understood, a short grey one is small talk, and an outline is speech that was not clear
 or not read. If something might be missing, you can see where.
 
-Reading takes about a third of the length of the meeting. It waits for you to finish
+Reading takes up to a third of the length of the meeting. It waits for you to finish
 recording, stops at once if you start again, and waits for the charger if the battery
-is under 30%.
+is under 30%. It also waits, for half an hour at most, while other apps need the memory.
 
 ### When something was not clear
 
 If a line was hard to hear and something rests on it, the page says so. Press
-**Settle Them**: each moment plays, you press 1, 2 or 3 for what was said, or type it.
+**Settle It**: each moment plays, you press 1, 2 or 3 for what was said, or type it.
 The summary is put right, and your words are kept even if the meeting is written down
 again.
 
@@ -155,11 +165,37 @@ ones that are done. A promise repeated the next week is one promise with two pro
 **Add Reminder** on a promise puts it in Apple's Reminders. Nothing is added until you
 press it, and Settings lists everything Scribe has done with a way to undo it.
 
+Before a meeting in your calendar, Today also shows what is still open with the people who
+are coming, and what you said to each other last time.
+
+### Your notes
+
+While you record, there is a line under the clock to type in, on the Mac and on the iPhone. A
+few words are enough: "ask about budget". When the meeting has been read, Scribe writes under
+each note what was said about it, with the moment to play, or says that nothing clear was said.
+What you noted is never folded away as small. Notes are kept in a file of their own beside the
+recording, `notes.json`, and are never part of the transcript.
+
 ### Ask
 
 Type a word to find it, or ask a question and press Return. Answers come only from
 your meetings, and each sentence has its proof under it. A word finds itself in Roman,
 Urdu and Hindi letters: "zaroori" finds ضروری and ज़रूरी.
+
+A question may name a person or a time: "What did Rishi promise last week?" Then only those
+meetings are looked at. After an answer you can go on asking: "And when is it due?"
+
+**Search by meaning** is a small model (0.9 GB) that you can add on the Ask page. It compares the
+sound of what was said with what you ask, and so finds a moment even where the words were written
+down wrong. When an answer is not enough, **Listen for It** looks that way in meetings that have
+not been prepared yet.
+
+### Spotlight, Siri and Shortcuts
+
+Spotlight finds your meetings by name and your open promises. It gets the short summary and
+never what was said. You can turn it off in Settings, Intelligence. Shortcuts and Siri can start
+and stop a recording, ask your meetings a question and give you the last summary: "Record this
+meeting with Scribe."
 
 ### Naming people
 
@@ -167,6 +203,10 @@ Scribe tells voices apart and calls them Speaker 1, Speaker 2 and so on. Click o
 say who it is. If you turn on **Recognise people I have named** in Settings, it will
 ask "Is this Rishi?" next time. That keeps a voice print on your Mac, which is personal
 data about that person, so it is off until you choose it.
+
+Without that, Scribe still makes suggestions from what was said: somebody was called by name just
+before they spoke, or introduced themselves. It shows the line it got the name from, and you
+decide. With a calendar event, the names of the people invited are tried first.
 
 ---
 
@@ -237,12 +277,21 @@ not quit it: the menu bar item stays, and that is where you start and stop
 recordings during a meeting without leaving the call window. Opening Scribe
 again from the Dock or Spotlight brings the window back.
 
+It can **open with your Mac**, quietly and without a window, so that no meeting is missed. It
+asks once. Later the switch is in Settings → Finding Meetings, or in System Settings → General →
+Login Items.
+
+**Text size:** ⌘ and + makes the words larger, ⌘ and − smaller, ⌘ 0 puts them back.
+
+**Newer versions:** Scribe asks once whether it may look on github.com for a newer version, once
+a day. It tells you, and you download it yourself. Settings → Intelligence has the switch.
+
 The main window has a floating glass sidebar: Today, Meetings, Promises, Ask, Live and
 Settings. The button at its top makes it narrow, with only the icons. In
 a small window it is narrow by itself, and the same button shows the names.
 Settings also open in a window of their own with ⌘, and the two are the same thing: a
 row of glass tabs named Intelligence, Audio, Recording, Always Listening, Finding Meetings,
-Screen, Transcription, Vocabulary, ChatGPT, Storage and Permissions. They are written
+Screen, Transcription, Vocabulary, AI Apps, Storage and Permissions. They are written
 here as *Settings → Screen*.
 
 ---
@@ -406,7 +455,7 @@ app.
 Audio is written in rolling segments and joined when you stop, which is what
 makes an unbounded recording safe: an `.m4a` is only playable once its container
 has been closed, so a process that dies mid-recording leaves the current segment
-unreadable and every earlier one intact. The default segment length is five
+unreadable and every earlier one intact. **Save for good every** is five
 minutes on the Mac and two minutes on the iPhone. The phone's failure mode is
 not a crash but jetsam killing a backgrounded app, which gets no warning and no
 chance to finalise anything, so its unfinalised tail has to be smaller.
@@ -427,7 +476,7 @@ your current quality setting. Below a threshold Scribe warns, and below a lower
 one it **pauses the recording rather than failing mid-meeting**. The defaults
 are 2 GB and 500 MB on the Mac, 1 GB and 250 MB on the iPhone.
 
-### Pausing, timers and auto-stop
+### Pausing, timers and stopping by itself
 
 Pausing stops writing but does not tear down the audio engine, the tap or the
 aggregate device, so resuming is instant and glitch-free.
@@ -439,7 +488,7 @@ that has a position — transcript timestamps, markers, search results — is on
 media clock, so a recording that was paused for ten minutes still lines up with
 its transcript.
 
-Auto-stop is off by default on the Mac, where a machine on mains power can run
+**Stop by itself** is off at first on the Mac, where a machine on mains power can run
 indefinitely, and set to two hours on the iPhone, where an unattended recorder
 flattens the battery and fills the disk in a way that is not recoverable. Both
 offer 15 minutes, 30 minutes, 1 hour, 2 hours, and Off or Never; the iPhone also
@@ -488,7 +537,7 @@ a note replaces a bare one at the same moment.
 
 Markers are stored on the media clock, so they survive pauses. On the iPhone's
 recording detail screen, tapping a marker plays from that point. Markers are
-also carried into the ChatGPT hand-off, with the transcript around each one, so
+also given to Claude or ChatGPT when you ask them, with the transcript around each one, so
 a summariser is told which parts you flagged at the time.
 
 On the **Watch**, the Mark button does the same while it listens.
@@ -618,9 +667,13 @@ applications do with the microphone should be doing it because you asked, not
 because you installed it.
 
 Under Settings → Finding Meetings you can choose to do nothing, to be asked, or to start
-recording automatically. Asking is the middle option and the recommended one,
-because browsers are on the watched list — Google Meet has no app of its own —
-and a browser opening the microphone for anything at all looks like a meeting.
+recording automatically, for each app by itself. Asking is the recommended one. After a few
+recordings in the same app Scribe offers to do it by itself there. Before it records by itself
+it counts down for five seconds, and **Not This One** stops it. In a browser it first waits for
+twenty seconds, because a browser opening the microphone for anything at all looks like a meeting.
+
+A meeting in your calendar that had a call and was not recorded is mentioned afterwards on Today,
+once, so that you can do something about the next one.
 
 The watched list starts with Zoom, Microsoft Teams, Google Chrome, Safari,
 Webex, Slack, Discord and FaceTime, and is fully editable. Matching is on the
@@ -885,8 +938,8 @@ Under Settings → Transcription:
 | **Apple for English, Whisper for the rest** (standard on the iPhone) | Quicker and lighter. English is Apple's, Urdu and Hindi are Whisper's. |
 | **Apple only** | Fastest, but Urdu and Hindi come back in Latin letters. |
 
-**Transcribe from** decides which capture path feeds the recogniser, and it
-defaults to **the mix**. This is worth explaining because the single-source
+**Listen to** decides which side is written down, and it is **both sides** at
+first. This is worth explaining because the single-source
 options look tidier and are a trap: a meeting has two sides, and either
 single-source choice silently discards one of them. A real 7:25 stand-up
 recorded with the system-audio source selected produced a transcript containing
@@ -904,7 +957,7 @@ available if you want one side only.
 ### Models you need to download
 
 **Today** offers the first of these when it is missing. All of them are under Settings →
-Transcription → Whisper models.
+Transcription → Speech models.
 
 | Model | Size | Notes |
 |---|---|---|
@@ -912,9 +965,14 @@ Transcription → Whisper models.
 | Large v3 Turbo (quantised) | 574 MB | Nearly as good. Recommended on an iPhone, or when space is short. |
 | Small (quantised) | 190 MB | Noticeably worse on Urdu. |
 
-**For improving transcripts** four more models are needed, 719 MB together: a second
+**To listen twice** four more models are needed, 719 MB together: a second
 recogniser for Urdu and Hindi, a model that tells voices apart, one that removes echo,
-and the small language detector. Download them under Settings → Intelligence.
+and the small language detector. Download them on Today or under Settings → Intelligence.
+
+**To hear two languages at once** there is one more, 1.66 GB: Tara, a Whisper large-v3 model
+trained by Trelis on people who mix Hindi and English in one sentence, which for the ear is the
+same as Urdu and English. It is used in the second listening, for the lines in which Urdu or Hindi
+was heard.
 
 Every file is checked against a checksum when it arrives. Downloads are resumable, and a
 file is only treated as installed when it is present *and* the right size — a half-written
@@ -932,10 +990,10 @@ seconds — about fourteen minutes — and roughly 1.8 GB** when measured, and t
 download was not resumable in any way that could be observed. It is not a
 single-locale download: it brought the installed locale count from 9 to 38.
 
-### Custom vocabulary
+### Names and words it should know
 
 Names, products and in-house jargon the recogniser keeps getting wrong. Mac:
-Settings → Vocabulary. iPhone: Settings → Recognition → Custom vocabulary.
+Settings → Vocabulary. iPhone: Settings → Words → Names and words it should know.
 
 Terms are kept strictly separate by language, and this is the whole design
 rather than tidiness. Whisper's prompt does not merely suggest vocabulary — it
@@ -977,15 +1035,21 @@ are a capped global resource on the machine.
 
 ### Who said what
 
-**Improving**, in a meeting's **More** menu or by itself after every meeting, tells people
-apart by voice. It listens again to the separate tracks with
-several recognisers, removes the call from your microphone, and marks lines the
-recognisers disagreed about as *Unclear*. Right-click a line to say who a speaker
-is. It takes a few minutes, stops at once if you start recording, and keeps the
-transcript it replaces beside the recording. It also repairs calls taken on a
-Bluetooth headset, whose far side older versions saved at the wrong speed.
+**The second listening** is what makes a transcript good. It starts by itself after every meeting
+once its models are there, and it is also in a meeting's **More** menu. It listens again to the
+separate tracks with several recognisers, removes the call from your microphone and tells people
+apart by voice. Where the recognisers heard different words, the one that most of them heard is
+taken. A line that only one of them heard at all is not written down, because that is how words
+come into a transcript that nobody said. Lines they could not agree about are marked *Unclear*.
+It takes about a quarter of the length of the meeting on an M5, stops at once if you start
+recording, waits while the battery is under half, and keeps the transcript it replaces beside the
+recording: **More → Put Back the Earlier Transcript**. Right-click a line to say who a speaker is.
 
-Everything below describes a transcript that has not been improved. It has no
+**Your older meetings** can have it too. Today offers it once, and they are then done at night,
+one after the other, while the Mac is charging. Meetings whose sound is only in iCloud are asked
+about separately, because it has to be fetched first.
+
+Everything below describes a transcript that has not been listened to twice. It has no
 voice separation. What it has is two capture paths, and on a call those paths divide the participants into "the
 person holding this Mac" and "everyone else". That is a real and useful split —
 it is the difference between a commitment you made and one you merely heard —
@@ -996,16 +1060,17 @@ Three things have to line up before a transcript can be split at all:
 
 1. The recording captured system audio. A phone never does. A Mac only does when
    the grant was given and the setting left on.
-2. The transcript was produced from the **separate tracks** rather than from the
-   mix. Since the mix is the default transcription source, this usually means
-   choosing **More**, then **Write Down Each Side Separately**. It runs the recogniser
-   twice and takes about twice as long.
+2. Something could tell the sides apart. While you record, Scribe writes down both together
+   and looks at which side was sounding, so the live text already says **You** and **Others**.
+   Where both speak at once, it says neither. The careful listening afterwards hears each side
+   by itself, and tells the others apart by their voices. **More**, then **Write Down Each Side
+   Separately**, does the first half of that by hand.
 3. Both sides actually said something.
 
 So the common case is *not* a clean split, and Scribe says which case a given
 recording is in — split, one side only (and which), mixed, or a single
 microphone that heard the whole room — in the transcript header, in a badge on
-the Mac's recording row, and in the briefing sent with a ChatGPT hand-off. A
+the Mac's recording row, and in the briefing sent to Claude or ChatGPT. A
 transcript that labels every line "You" when only the far side was transcribed
 is an actively misleading thing to hand to a summariser.
 
@@ -1022,8 +1087,8 @@ Scribe measures this rather than assuming it. It compares the content words each
 side used within the same ten-second window; a clean two-sided exchange scores
 well under 0.2 and the speaker-bleed stand-up scored around 0.5, so anything at
 or above 0.35 is reported as suspected crosstalk. When it is suspected, the
-transcript says the labels are not trustworthy and why, and a ChatGPT hand-off
-tells the model to distrust them rather than hiding them.
+transcript says the labels are not trustworthy and why, and Claude or ChatGPT is
+told to distrust them rather than hiding them.
 
 If your Mac library contains recordings that were transcribed from one side
 only, Settings → Intelligence → Older meetings offers to repair them in bulk. It re-transcribes
@@ -1100,8 +1165,11 @@ Rename from the **More** menu on the Mac, and by
 swiping a row on the iPhone. A name you type is never overwritten by automatic
 naming.
 
-Recordings are named after the clock by default — *"Recording Sep 9, 03:25"* —
-or after a calendar event if you turn on calendar naming. Scribe skips all-day
+A recording is named after the clock at first — *"Recording Sep 9, 03:25"* — or after a
+calendar event if you turn that on. When your Mac has read a meeting that still has the
+clock's name, it is called after what it was about: *"Moving the launch to Tuesday"*. Every word
+of such a name has to be in what was found, or it is not used. A name from you or from the
+calendar is never changed. Scribe skips all-day
 events, ones you have declined and ones with no other guests, because those are
 not meetings, and if nothing fits it keeps the date and time rather than
 guessing.
@@ -1158,7 +1226,7 @@ something Scribe missed, and you decide.
 
 Each company is agreed to separately, and both can be switched off.
 
-From the **Ask ChatGPT** menu, or the section for it on the iPhone, pick one of the built-in prompts — Meeting Notes, Key Takeaways,
+From **Share**, on the Mac and at the top of a meeting on the iPhone, choose Claude or ChatGPT and pick one of the built-in prompts — Meeting Notes, Key Takeaways,
 Action Items, or a combined summary — or write your own and keep it for next
 time.
 
@@ -1279,7 +1347,7 @@ Mac finds comes back.
 
 ## Settings worth understanding
 
-Most settings do what their labels say. These seven involve a real trade-off.
+Most settings do what their labels say. These involve a real trade-off.
 
 **Finding Meetings → When the meeting app leaves the call.** Tell you and then stop, by
 default. The alternative people reach for is "tell me but keep recording", and
@@ -1324,7 +1392,7 @@ shorter means a smaller footprint. Zero keeps everything indefinitely, which on
 a mode that records all day is a decision rather than a default. The rule only
 ever touches recordings this mode made.
 
-**Transcription → Transcribe from.** The mix by default, for the reasons under
+**Transcription → Listen to.** Both sides by default, for the reasons under
 [Choosing an engine](#choosing-an-engine). Choosing a single source is choosing
 to transcribe one side of your meetings.
 
@@ -1335,8 +1403,8 @@ system-wide preference with its own control in System Settings, and duplicating
 it here would be a second switch for the same fact.
 
 Two more are worth a sentence each. **Quality**, on the Mac, trades size for
-fidelity at 32, 64 or 128 kbps per source; 64 is the default and the basis of
-every size figure in this guide. **Segment length** trades files-per-meeting
+fidelity: small files, standard or best are 32, 64 and 128 kbps for each side. Standard is the
+basis of every size figure in this guide. **Save for good every** trades files-per-meeting
 against how much a crash costs — at most the last segment, always.
 
 ---
@@ -1381,13 +1449,14 @@ every pass is not syncing.
 | The words of meetings you have shared | Claude or ChatGPT | When you have connected that app, shared the meeting, and ask it something |
 | Recordings and their results | Between your own Mac and iPhone, over your Wi-Fi, encrypted | After you have paired them |
 | A reminder you asked for | Apple's Reminders, which may sync with your iCloud | When you press Add Reminder |
-| A request for a speech model | Hugging Face, or Apple | When you ask for one |
+| A request for a speech model | Hugging Face, GitHub, or Apple | When you ask for one |
+| A question whether there is a newer Scribe, with nothing about you in it | GitHub | Once a day, if you said yes |
 
 Reading your meetings happens in Ollama on this Mac, at an address that only this Mac can
 reach. The sound is never sent to any company. Scribe has no way to send a message or to
 delete anything of yours by itself, so there is no setting for either.
 
-To stop all of it: do not connect the apps, turn off the hand-off in Settings, and choose
+To stop all of it: do not connect the apps, turn off **Offer Claude and ChatGPT** in Settings, AI Apps, and choose
 Forget beside your iPhone.
 
 ---
@@ -1410,7 +1479,7 @@ speakerphone, or record on the Mac.
 what](#who-said-what). Through speakers the microphone also hears the far end,
 so both sides come back saying the same words and the labels become actively
 misleading. Scribe measures the overlap and warns you when it has happened.
-**Improving** can remove much of the echo afterwards, but headphones are better.
+**The second listening** can remove much of the echo afterwards, but headphones are better.
 
 **Urdu and Hindi cannot be told apart acoustically.** They are largely the same
 spoken language written in two scripts. No acoustic model can separate them, and
@@ -1470,8 +1539,8 @@ does that twice a week. A paid membership would make this a year. Scribe stays f
 
 **iOS will not let Scribe start recording from the background.** Verified on
 device. This is why Watch Standby exists, why Siri's start intent brings the app
-forward when standby is not armed, and why the watch has a Standby Off button
-but no Standby On.
+forward when standby is not armed, and why the watch has a Stop Waiting button
+but none to begin it.
 
 **No live transcription on the iPhone.** iOS refuses the GPU to a backgrounded
 app, so a live whisper pass could not survive the screen locking — which is the
@@ -1483,9 +1552,19 @@ doing with the microphone, and gives an app no way to keep watching in the
 background even if it did. Calendar naming is the counterpart that does work
 there.
 
-**Telling people apart is not perfect.** Improving separates voices by how they sound.
-Two people who sound alike, or who talk at once, can be taken for one. Before a transcript
-is improved, everyone on the far end of a call is one *Others*, because the meeting
+**It is not perfect.** On test meetings 4 words in 100 came out different. It is worst where two
+people talk at once, in a noisy room, and in fast Urdu. Real meetings are harder than tests. Listen
+to a line before you rely on a name or a number in it.
+
+**The second listening needs memory and time.** It takes up to about 3 GB while it works, and the
+model that reads meetings about 8 to 12 GB. Scribe never runs the two at the same time. On a Mac
+with 16 GB, reading goes on in the background and other large apps may slow down.
+
+**Other languages.** Anything that is not English, Urdu or Hindi is written by the ordinary
+Whisper model, without the second ear, because that one would turn it into Hindi.
+
+**Telling people apart is not perfect.** The second listening separates voices by how they sound.
+Two people who sound alike, or who talk at once, can be taken for one. Before that, everyone on the far end of a call is one *Others*, because the meeting
 software summed them into one stream before Scribe saw it.
 
 ---
@@ -1493,10 +1572,10 @@ software summed them into one stream before Scribe saw it.
 ## Troubleshooting
 
 **The Mac says a permission is missing, or the system-audio meter never moves.**
-Open Settings → Permissions and press Re-check. macOS only re-reads a changed
+Open Settings → Permissions and press Check Again. macOS only re-reads a changed
 grant when the app is relaunched, so if you have just granted something, quit
-and reopen Scribe. A tap that reports as active but shows zero system-audio
-callbacks means the Screen & System Audio Recording grant is missing even though
+and reopen Scribe. Under **For a fault report** on that page, "Listening to the call: Yes" with no
+pieces of sound from the call means that Screen & System Audio Recording is missing, even though
 nothing was denied out loud.
 
 **"Unable to Verify App" on the iPhone or Watch.** The seven-day profile has

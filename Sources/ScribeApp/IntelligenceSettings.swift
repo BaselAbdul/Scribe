@@ -13,6 +13,7 @@ struct IntelligenceSettings: View {
     @Environment(RecordingEngine.self) private var engine
     @Environment(Assistant.self) private var assistant
     @State private var improving = ModelFetcher(.improving)
+    @State private var hearing = ModelSet.hearing.map { ModelFetcher($0) }
 
     var body: some View {
         @Bindable var assistant = assistant
@@ -26,9 +27,11 @@ struct IntelligenceSettings: View {
                     Spacer()
                     Button("Check Again") { Task { await assistant.checkHealth(); assistant.thinking.poke() } }
                 }
-                if case .modelMissing(let name)? = assistant.health {
-                    LabeledContent("To download it, 7.7 GB from ollama.com, run this in Terminal") {
-                        HStack { Text("ollama pull \(name)").monospaced().textSelection(.enabled); Button("Copy") { Assistant.copy("ollama pull \(name)") } }
+                if case .modelMissing? = assistant.health {
+                    HStack {
+                        if let progress = assistant.readerProgress { ProgressView(value: progress).tint(Palette.ink); Text("\(Int(progress * 100))%").quiet().monospacedDigit(); Button("Cancel") { assistant.cancelReader() } } else {
+                            Text(assistant.readerProblem ?? "7.7 GB from ollama.com, once.").quiet(); Spacer(); Button("Download") { assistant.downloadReader() }
+                        }
                     }
                 }
                 if assistant.health == .notRunning, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.electron.ollama") {
@@ -45,8 +48,11 @@ struct IntelligenceSettings: View {
                 if engine.deepTranscripts?.canBeMadeAvailable == true {
                     ModelDownloadRow(title: "Models for improving", detail: "A second recogniser, and models that tell people apart and remove echo.", fetcher: improving) { engine.deepTranscripts?.lookForModels() }
                 }
+                if let hearing, !hearing.isInstalled {
+                    ModelDownloadRow(title: "The ear for two languages", detail: "Hears Urdu, Hindi and English mixed in one sentence, with far fewer mistakes.", fetcher: hearing)
+                }
             } header: { Text("After a meeting") } footer: {
-                Text("Off, a meeting is read when you ask for it. Improving listens again with Whisper and a second recogniser and tells people apart. It takes about a quarter of the length of the meeting, and stops at once if you start recording.").quiet()
+                Text("Improving listens to the meeting a second time, much more carefully, and tells people apart. It takes about a quarter of the length of the meeting, waits while the battery is low, and stops as soon as you record.").quiet()
             }
 
             Section {
@@ -55,20 +61,35 @@ struct IntelligenceSettings: View {
                 Text("A reminder is added when you press Add, and never by itself. Scribe never sends a message and never deletes anything of yours. There is no setting for either, because it has no way to do them.").quiet()
             }
 
+            let taste = assistant.taste
+            if !taste.isEmpty {
+                Section {
+                    LabeledContent("\(taste.unimportant.count) put aside, \(taste.kept.count) ticked") { Button("Forget These") { assistant.forgetTaste() } }
+                } header: { Text("What Scribe has learned") } footer: {
+                    Text("When you mark a finding as not important, or tick it, the next meetings are sorted with that in mind. It only decides what is shown first. Nothing is hidden for good, and it stays on this Mac.").quiet()
+                }
+            }
+
             Section {
                 Toggle("Recognise people I have named", isOn: Binding(get: { assistant.memory.remembersVoices }, set: { assistant.setRemembersVoices($0) })).disabled(engine.deepTranscripts?.isAvailable != true)
                 ForEach(assistant.voices.names, id: \.self) { name in LabeledContent(name) { Button("Forget Voice") { assistant.forgetVoice(name) } } }
             } header: { Text("Voices") } footer: {
                 Text("Scribe keeps a voice print of people you name, on this Mac only, and asks “Is this Rishi?” when it hears one again. A voice print is personal data about them, and where you live they may have to agree to it. Turning this off deletes every one.").quiet()
             }
+            Section {
+                Toggle("Show meetings and promises in Spotlight", isOn: Binding(get: { assistant.memory.isInSpotlight }, set: { assistant.memory.isInSpotlight = $0; assistant.refreshSpotlight() }))
+            } header: { Text("Part of your Mac") } footer: {
+                Text("Spotlight gets the names of your meetings, their short summaries and open promises. It never gets what was said. You can also say “Record this meeting with Scribe” to Siri, and use Scribe in Shortcuts.").quiet()
+            }
             PhoneSettings()
             OlderMeetings()
             ConnectorSettings()
             ActivityList()
+            UpdateSection()
         }
         .formStyle(.grouped)
         .task { await assistant.checkHealth() }
-        .onAppear { engine.deepTranscripts?.lookForModels(); improving.look() }
+        .onAppear { engine.deepTranscripts?.lookForModels(); improving.look(); hearing?.look() }
     }
 
 }
@@ -104,7 +125,7 @@ struct OlderMeetings: View {
             Button("Start") {
                 switch job {
                 case .read: assistant.understandRecent(unread.count)
-                case .improve: for session in improvable { engine.deepTranscripts?.enqueue(session.id) }
+                case .improve: for session in improvable { engine.deepTranscripts?.enqueue(session.id, asked: true) }
                 case .repair: engine.startBulkRetranscription()
                 }
             }
@@ -156,7 +177,7 @@ struct ConnectorSettings: View {
                     Text(installer.isConnected ? "Can read the meetings you share" : "Not connected").quiet()
                 }
             }
-            if let message { Text(message).font(.system(size: 12)).foregroundStyle(Palette.quiet).fixedSize(horizontal: false, vertical: true) }
+            if let message { Text(message).font(.sized(12)).foregroundStyle(Palette.quiet).fixedSize(horizontal: false, vertical: true) }
             LabeledContent("Meetings shared") { Text("\(assistant.shelf.list().count)") }
         } header: { Text("Claude and ChatGPT") } footer: {
             Text("They can read only the meetings you share, one by one, from a meeting’s Share menu. They get the words and never the sound. Whatever they read is sent to Anthropic or OpenAI by those apps.").quiet()
@@ -164,9 +185,9 @@ struct ConnectorSettings: View {
         .sheet(item: $showing) { app in
             let installer = ConnectorInstaller(app: app, command: Self.command)
             VStack(alignment: .leading, spacing: Space.large) {
-                Text("Connect \(app.name)").font(.system(size: 22, weight: .semibold, design: .serif))
-                Text("This adds Scribe to \(app.name)’s own settings file. A copy of the file is kept first, and the rest of it is not touched. These lines are added:").font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
-                Text(installer.lines).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).padding(Space.medium).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Connect \(app.name)").font(.sized(22, weight: .semibold, design: .serif))
+                Text("This adds Scribe to \(app.name)’s own settings file. A copy of the file is kept first, and the rest of it is not touched. These lines are added:").font(.sized(14)).fixedSize(horizontal: false, vertical: true)
+                Text(installer.lines).font(.sized(12, design: .monospaced)).textSelection(.enabled).padding(Space.medium).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Palette.line.opacity(0.05), in: RoundedRectangle(cornerRadius: Radius.inner))
                 Text(installer.config.path(percentEncoded: false)).quiet().textSelection(.enabled)
                 HStack {
@@ -178,7 +199,7 @@ struct ConnectorSettings: View {
                 }
                 .controlSize(.large)
             }
-            .padding(Space.wide).frame(width: 560)
+            .padding(Space.wide).frame(width: 560).background(Palette.ground)
         }
     }
 

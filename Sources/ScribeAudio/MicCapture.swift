@@ -40,7 +40,6 @@ public final class MicCapture: @unchecked Sendable {
 
     private let log = Logger(subsystem: "com.scribe.app", category: "MicCapture")
     private let engine = AVAudioEngine()
-    private var converter: AVAudioConverter?
     private var outputFormat = AudioFormats.mono
     /// A `FrameHandler` is not `Sendable` — it closes over recorders and mixers
     /// that are each independently thread-safe rather than value types — so the
@@ -57,6 +56,17 @@ public final class MicCapture: @unchecked Sendable {
     /// cost of losing that race is a crash rather than a glitch.
     private let handlerLock = OSAllocatedUnfairLock(initialState: HandlerBox(handler: nil))
     private var running = false
+    /// Start, stop and opening again come from different threads.
+    private let lifecycle = NSLock()
+
+    #if os(macOS)
+    private var wantedDevice: String?
+    private var observer: (any NSObjectProtocol)?
+    private let reopening = DispatchQueue(label: "com.scribe.microphone-reopening", qos: .userInitiated)
+    /// The microphone stopped by itself and could not be opened again at once. It goes on trying,
+    /// until somebody stops this capture.
+    public var onLost: (@Sendable () -> Void)?
+    #endif
 
     public private(set) var channelCount: Int = 1
     public private(set) var callbackCount: Int = 0
@@ -100,7 +110,24 @@ public final class MicCapture: @unchecked Sendable {
     }
     #endif
 
+    #if os(macOS)
+    /// What takes the place of the system's own microphone, in the recording tests that run with
+    /// nobody there. A test that lost its microphone must not go on with the real one in the room.
+    static let standIn = PlayedSound.launchArgument("--stand-in-microphone")
+
+    /// The device to open: the one that was chosen while it is there, and the system's otherwise.
+    private func deviceToOpen() throws -> AudioObjectID? {
+        if let wantedDevice, Self.standIn == nil || wantedDevice.hasPrefix("com.scribe.test."),
+           let device = AudioDevices.device(withUID: wantedDevice) { return device }
+        guard let standIn = Self.standIn else { return nil }
+        guard let device = AudioDevices.device(withUID: standIn) else { throw MicCaptureError.engineStartFailed("the stand-in microphone is gone") }
+        return device
+    }
+    #endif
+
     public func start(deviceUID: String? = nil, handler: @escaping FrameHandler) throws {
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         guard !running else { return }
         guard Self.isAuthorized else { throw MicCaptureError.permissionDenied }
 
@@ -122,38 +149,116 @@ public final class MicCapture: @unchecked Sendable {
         }
         #endif
 
-        let input = engine.inputNode
+        #if os(macOS) || targetEnvironment(simulator)
+        if let played = PlayedSound.microphone {
+            played.start { [weak self] in self?.process($0, nil) }
+            running = true
+            return
+        }
+        #endif
 
         #if os(macOS)
-        // Selecting the input device must happen before the format is read,
-        // because the format follows the device. Note this is the *input* node
-        // of a plain engine; it works. The documented trap is different — you
-        // cannot point this at a tap-bearing aggregate device, because the
-        // property set returns noErr while the engine keeps reading the
-        // default input. That is why system audio has its own IOProc path.
-        //
-        // macOS only: `kAudioOutputUnitProperty_CurrentDevice` is a HAL
-        // property and there is no iOS equivalent. Route selection there is
-        // the user's, through Control Centre and `AVAudioSession`, and an app
-        // that tried to override it would be fighting the OS.
-        if let deviceUID, let deviceID = AudioDevices.device(withUID: deviceUID),
-           let unit = input.audioUnit {
-            var id = deviceID
-            let status = AudioUnitSetProperty(unit,
-                                              kAudioOutputUnitProperty_CurrentDevice,
-                                              kAudioUnitScope_Global, 0,
-                                              &id,
-                                              UInt32(MemoryLayout<AudioDeviceID>.size))
-            if status != noErr {
-                log.error("could not select input device \(deviceUID): \(status)")
-            } else {
-                log.info("input device set to \(deviceUID)")
-            }
-        }
+        wantedDevice = deviceUID
+        if let device = try deviceToOpen() { try select(device) }
         #else
         _ = deviceUID
         #endif
 
+        #if os(macOS)
+        // The system stops the engine by itself when the device under it changes its shape: a
+        // headset going into call mode, or a microphone that was chosen by hand, some hundredths
+        // of a second after the start. Nobody who did not listen for this would ever know. The
+        // recording went on, with nothing of the microphone in it.
+        //
+        // Listening begins before the start, because the notice may come during it. It then waits
+        // for the lock.
+        observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self] _ in
+            self?.reopening.async { [weak self] in self?.reopen(attempt: 0) }
+        }
+        #endif
+
+        do {
+            try open()
+        } catch {
+            stopListening()
+            throw error
+        }
+        running = true
+    }
+
+    private func stopListening() {
+        #if os(macOS)
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        #endif
+    }
+
+    #if os(macOS)
+    /// Points the engine at one device.
+    ///
+    /// This must happen before the format is read, because the format follows the device. Note
+    /// this is the *input* node of a plain engine; it works. The documented trap is different: you
+    /// cannot point this at a tap-bearing aggregate device, because the property set returns
+    /// noErr while the engine keeps reading the default input. That is why system audio has its
+    /// own IOProc path.
+    ///
+    /// macOS only: `kAudioOutputUnitProperty_CurrentDevice` is a HAL property and there is no iOS
+    /// equivalent. Route selection there is the user's, through Control Centre and
+    /// `AVAudioSession`, and an app that tried to override it would be fighting the OS.
+    private func select(_ device: AudioObjectID) throws {
+        guard let unit = engine.inputNode.audioUnit else { return }
+        var id = device
+        let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+                                          &id, UInt32(MemoryLayout<AudioDeviceID>.size))
+        let name = AudioDevices.uid(of: device) ?? "\(device)"
+        guard status == noErr, Self.standIn == nil || currentDevice == device else {
+            log.error("could not select input device \(name): \(status)")
+            // With the real thing, whatever the engine has is better than no recording.
+            if Self.standIn != nil { throw MicCaptureError.engineStartFailed("the stand-in microphone did not open") }
+            return
+        }
+        log.info("input device set to \(name)")
+    }
+
+    private var currentDevice: AudioObjectID? {
+        guard let unit = engine.inputNode.audioUnit else { return nil }
+        var id = AudioDeviceID(0), size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        guard AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &id, &size) == noErr else { return nil }
+        return id
+    }
+
+    /// Opens the microphone again after the system stopped the engine.
+    private func reopen(attempt: Int) {
+        lifecycle.lock()
+        // Stopped by us in the meantime, or still running: a notice that changed nothing.
+        guard running, !engine.isRunning else { return lifecycle.unlock() }
+        var failure: String?
+        do {
+            engine.inputNode.removeTap(onBus: 0)
+            // The chosen one may have been unplugged. Another microphone is better than none.
+            if let device = try deviceToOpen() ?? AudioDevices.defaultInputDeviceID(), device != currentDevice { try select(device) }
+            try open()
+            log.notice("the microphone was opened again after the system had stopped it")
+        } catch {
+            failure = error.localizedDescription
+        }
+        lifecycle.unlock()
+
+        guard let failure else { return }
+        log.error("could not open the microphone again: \(failure, privacy: .public)")
+        // A device needs a moment to settle, so the first failures mean nothing yet.
+        if attempt == 2 { onLost?() }
+        reopening.asyncAfter(deadline: .now() + min(5, 0.25 * pow(2, Double(attempt)))) { [weak self] in
+            self?.reopen(attempt: attempt + 1)
+        }
+    }
+    #endif
+
+    /// Reads the shape the device has now, and starts.
+    private func open() throws {
+        let input = engine.inputNode
         let inputFormat = input.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
             throw MicCaptureError.engineStartFailed(
@@ -170,17 +275,20 @@ public final class MicCapture: @unchecked Sendable {
             || inputFormat.channelCount != outputFormat.channelCount
             || inputFormat.commonFormat != outputFormat.commonFormat
 
+        let converter: AVAudioConverter?
         if needsConversion {
             guard let c = AVAudioConverter(from: inputFormat, to: outputFormat) else {
                 throw MicCaptureError.converterUnavailable
             }
+            // Kept by the tap and not by this object. Opening again makes a new one, and a last
+            // buffer may still be on its way through the old.
             converter = c
         } else {
             converter = nil
         }
 
         input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
-            self?.process(buffer)
+            self?.process(buffer, converter)
         }
 
         engine.prepare()
@@ -190,7 +298,6 @@ public final class MicCapture: @unchecked Sendable {
             input.removeTap(onBus: 0)
             throw MicCaptureError.engineStartFailed(error.localizedDescription)
         }
-        running = true
     }
 
     /// Re-points a *running* capture at a different handler, without touching
@@ -213,7 +320,7 @@ public final class MicCapture: @unchecked Sendable {
         return true
     }
 
-    private func process(_ buffer: AVAudioPCMBuffer) {
+    private func process(_ buffer: AVAudioPCMBuffer, _ converter: AVAudioConverter?) {
         callbackCount &+= 1
         guard let handler = handlerLock.withLock({ $0 }).handler else { return }
 
@@ -251,11 +358,16 @@ public final class MicCapture: @unchecked Sendable {
     }
 
     public func stop() {
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         guard running else { return }
         running = false
+        stopListening()
+        #if os(macOS) || targetEnvironment(simulator)
+        if let played = PlayedSound.microphone { return played.stop() }
+        #endif
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        converter = nil
         let cleared = HandlerBox(handler: nil)
         handlerLock.withLock { $0 = cleared }
     }

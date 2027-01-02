@@ -39,18 +39,18 @@ struct LevelMeter: View {
         HStack(spacing: 8) {
             if showsTitle {
                 Label(title, systemImage: symbol)
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .frame(width: 108, alignment: .leading)
             } else {
                 Image(systemName: symbol)
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .frame(width: 13)
                     .help(suspendedNote.map { "\(title): \($0)" } ?? title)
             }
 
             if let suspendedNote {
                 Text(suspendedNote)
-                    .font(.caption2)
+                    .font(.sized(.caption2))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)

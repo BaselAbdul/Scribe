@@ -27,6 +27,8 @@ struct AnalystTests {
             if system.contains(Prompts.briefMark) { calls.add("brief"); return brief }
             if system.contains(Prompts.restMark) { calls.add("rest"); return rest }
             if system.contains(Prompts.sameMark) { calls.add("same"); return "{\"same\":\"no\"}" }
+            if system.contains(Prompts.partMark) { calls.add("part"); return Sample.part }
+            if system.contains(Prompts.judgeMark) { calls.add("judge"); return #"{"verdicts":[]}"# }
             calls.add("first")
             return Sample.items(first)
         }
@@ -133,6 +135,41 @@ struct AnalystTests {
         #expect(calls["brief"] == 0)
     }
 
+    /// "Nothing was decided" is a claim about the meeting. When things were noticed and only
+    /// their words could not be found, it is a false one.
+    @Test("It never says nothing was decided when something could not be checked")
+    func refusedIsNotNothing() async throws {
+        let five = ["Ship it on Tuesday", "Hire a designer", "Cancel the Pune office", "Raise the price", "Call the bank"].map { Sample.item("decision", $0, "\($0) was never said") }
+        // The same five again in the second look are still five things.
+        let result = try await MeetingAnalyst(model: Self.model(first: five, missing: [five])).understand(Self.meeting, id: UUID())
+        #expect(result.insights.isEmpty && result.refused == 5)
+        #expect(result.brief.map(\.text) == ["Scribe noticed 5 things but could not find the exact words for them. The transcript may be unclear."])
+        #expect(result.brief.allSatisfy { !$0.text.contains("Nothing was decided") })
+    }
+
+    @Test("Something refused at first and proved later was not refused")
+    func provedLater() async throws {
+        let wrong = Sample.item("decision", "Ship on Monday", "the ship leaves on a Monday")
+        let result = try await MeetingAnalyst(model: Self.model(first: [wrong], missing: [[Self.ship]])).understand(Self.meeting, id: UUID())
+        #expect(result.insights.count == 1 && result.refused == 0)
+    }
+
+    @Test("When all that matters was badly heard, it says that")
+    func badlyHeard() async throws {
+        let meeting = Sample.meeting([("speaker-1", "We decided to ship on Monday."), ("you", "The office plants need water.")], unclear: [0])
+        let result = try await MeetingAnalyst(model: Self.model(first: [Self.ship])).understand(meeting, id: UUID())
+        #expect(result.brief.map(\.text) == ["Scribe found one thing that may matter, but is not sure it heard it right."])
+    }
+
+    @Test("Lines are joined into something short enough to be played", arguments: [(1.0, 13), (4.0, 5)])
+    func joinedLinesAreShort(length: Double, most: Int) {
+        let meeting = MeetingText(lines: (0..<40).map { EvidenceLine(id: UUID(), text: "a b", start: Double($0) * (length + 1), end: Double($0) * (length + 1) + length, origin: .speech, speakerID: "you") },
+                                  people: Sample.people, duration: 200, startedAt: .now, speech: nil)
+        let (text, parts) = meeting.joiningShortLines()
+        #expect(text.lines.allSatisfy { $0.end - $0.start <= 25 })
+        #expect(parts.values.map(\.count).max() == most)
+    }
+
     @Test("It never says somebody when it knows who")
     func namesPeople() async throws {
         let brief = #"{"lines":[{"text":"Someone must send the revised plan.","from":[1]},{"text":"The launch is on Monday.","from":[2]}]}"#
@@ -148,11 +185,11 @@ struct AnalystTests {
         let lock = NSLock()
         _ = try await MeetingAnalyst(model: Scripted { all, user in
             lock.withLock { asked.append(all) }
-            return all.contains(Prompts.restMark) ? #"{"runs":[]}"# : #"{"items":[]}"#
+            return all.contains(Prompts.partMark) ? Sample.part : all.contains(Prompts.restMark) ? #"{"runs":[]}"# : #"{"items":[]}"#
         }).understand(Self.meeting, id: UUID())
         let shared = asked.filter { $0.contains(Prompts.open) }
-        // First look, two more, the net, and what is left.
-        #expect(shared.count == 5)
+        // First look, two more, the net, what is left, and what it was about.
+        #expect(shared.count == 6)
         let beginning = shared[0].components(separatedBy: Prompts.close + "\n")[0]
         #expect(shared.allSatisfy { $0.hasPrefix(beginning) } && beginning.contains("login page is slow"))
     }
@@ -199,6 +236,9 @@ struct AnalystTests {
             guard !system.contains(Prompts.restMark), !system.contains(Prompts.briefMark), !system.contains(Prompts.missingMark), !system.contains(Prompts.netMark) else {
                 return system.contains(Prompts.restMark) ? #"{"runs":[]}"# : system.contains(Prompts.briefMark) ? #"{"lines":[]}"# : #"{"items":[]}"#
             }
+            if system.contains(Prompts.partMark) { return Sample.part }
+            if system.contains(Prompts.nameMark) { return #"{"name":"The release"}"# }
+            if system.contains(Prompts.judgeMark) { return #"{"verdicts":[]}"# }
             if user.contains("[12]") { sizes.add("whole"); throw MindError.badReply }
             sizes.add("half")
             return Sample.items(user.contains("line 3 ") ? [Sample.item("commitment", "Send report 3", "line 3 says I will send report 3")] : [])
@@ -259,10 +299,10 @@ struct AnalystTests {
         let lock = NSLock()
         let long = Sample.meeting((0..<120).map { ("you", "line \($0) we were talking about the release and the budget again") }, gap: 8)
         _ = try await MeetingAnalyst(model: Scripted { all, user in
-            lock.withLock { order.append(user.contains(Prompts.extract) ? "first" : all.contains(Prompts.restMark) ? "rest" : "more") }
-            return all.contains(Prompts.restMark) ? #"{"runs":[]}"# : #"{"items":[]}"#
+            lock.withLock { order.append(user.contains(Prompts.extract) ? "first" : all.contains(Prompts.restMark) ? "rest" : all.contains(Prompts.partMark) ? "about" : "more") }
+            return all.contains(Prompts.partMark) ? Sample.part : all.contains(Prompts.restMark) ? #"{"runs":[]}"# : #"{"items":[]}"#
         }).understand(long, id: UUID())
-        #expect(Array(order.prefix(5)) == ["first", "more", "more", "rest", "first"])
+        #expect(Array(order.prefix(5)) == ["first", "more", "more", "rest", "about"] && order[5] == "first")
     }
 
     @Test("Eight subjects at most, the longest talked about first to stay")

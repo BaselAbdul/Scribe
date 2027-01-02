@@ -8,12 +8,15 @@ import Foundation
 public struct MeetingApp: Codable, Identifiable, Hashable, Sendable {
     public var bundleIdentifier: String
     public var name: String
+    /// What to do for this app. `nil` for what was chosen for all of them.
+    public var response: MeetingDetection.Response?
 
     public var id: String { bundleIdentifier }
 
-    public init(bundleIdentifier: String, name: String) {
+    public init(bundleIdentifier: String, name: String, response: MeetingDetection.Response? = nil) {
         self.bundleIdentifier = bundleIdentifier
         self.name = name
+        self.response = response
     }
 }
 
@@ -100,9 +103,9 @@ public enum MeetingDetection {
 
         public var label: String {
             switch self {
-            case .off: return "Do nothing"
-            case .ask: return "Ask whether to record"
-            case .automatic: return "Start recording automatically"
+            case .off: return "Leave it alone"
+            case .ask: return "Ask me"
+            case .automatic: return "Record by itself"
             }
         }
     }
@@ -163,11 +166,16 @@ public struct MeetingPromptPolicy: Sendable {
                                 watchedApps: [MeetingApp],
                                 response: MeetingDetection.Response,
                                 isRecording: Bool,
+                                hasOffer: Bool = false,
                                 now: Date = Date()) -> Decision {
         guard response != .off else { return .ignore("Meeting detection is off") }
         guard let app = MeetingDetection.match(call.bundleIdentifier, in: watchedApps) else {
             return .ignore("\(call.bundleIdentifier) is not on the watched list")
         }
+        let response = app.response ?? response
+        guard response != .off else { return .ignore("\(app.name) is to be left alone") }
+        // One question at a time.
+        guard !hasOffer else { return .ignore("Another app is being asked about") }
         // The most important case, and the easiest to get wrong: never
         // interrupt a recording that is already running to ask whether to
         // record.

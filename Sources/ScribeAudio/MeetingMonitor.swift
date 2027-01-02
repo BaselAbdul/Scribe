@@ -52,14 +52,13 @@ public final class MeetingMonitor {
     private let log = Logger(subsystem: "com.scribe.audio", category: "meeting-monitor")
     private var handler: CallHandler?
 
-    /// The one listener that matters, on whichever device is currently the
-    /// default input, plus the object it was installed on so it can be taken
-    /// off again when the default changes.
-    private var deviceListener: AudioObjectPropertyListenerBlock?
-    private var watchedDevice: AudioObjectID = AudioObjectID(kAudioObjectUnknown)
-    /// Fires when the user switches input device mid-session — a headset being
-    /// plugged in during a call is exactly when this must not go deaf.
-    private var defaultDeviceListener: AudioObjectPropertyListenerBlock?
+    /// A listener on every microphone there is, and not only on the one the system would use.
+    /// Zoom and Teams let people choose another one, and then the system's own stays silent for
+    /// the whole call.
+    private var deviceListeners: [AudioObjectID: AudioObjectPropertyListenerBlock] = [:]
+    /// Fires when a device comes or goes — a headset being plugged in during a
+    /// call is exactly when this must not go deaf.
+    private var deviceListListener: AudioObjectPropertyListenerBlock?
 
     /// Bundle identifiers already announced for the current burst of microphone
     /// use, so the several callbacks the HAL sends around one transition become
@@ -75,14 +74,14 @@ public final class MeetingMonitor {
         guard !isWatching else { return }
         self.handler = handler
         isWatching = true
-        installDefaultDeviceListener()
-        watchCurrentInputDevice()
+        installDeviceListListener()
+        watchInputDevices()
         // Anything already holding the microphone when Scribe starts is a call
         // the user is plainly already in, so it seeds the set rather than
         // prompting about it.
         announced = Set(Self.processesUsingMicrophone())
         log.notice("""
-            meeting monitor watching input device \(self.watchedDevice, privacy: .public); \
+            meeting monitor watching \(self.deviceListeners.count, privacy: .public) input devices; \
             already using the microphone: \(self.announced.sorted().joined(separator: ", "), privacy: .public)
             """)
     }
@@ -95,8 +94,8 @@ public final class MeetingMonitor {
     /// growing.
     public func stop() {
         guard isWatching else { return }
-        removeDeviceListener()
-        removeDefaultDeviceListener()
+        for device in Array(deviceListeners.keys) { stopWatching(device) }
+        removeDeviceListListener()
         announced.removeAll()
         handler = nil
         isWatching = false
@@ -115,63 +114,55 @@ public final class MeetingMonitor {
 
     // MARK: Listening
 
-    private func installDefaultDeviceListener() {
-        var address = Self.defaultInputAddress
+    private func installDeviceListListener() {
+        var address = Self.deviceListAddress
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            Task { @MainActor in self?.watchCurrentInputDevice() }
+            Task { @MainActor in self?.watchInputDevices() }
         }
         let status = AudioObjectAddPropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject), &address, DispatchQueue.main, block)
         if status == noErr {
-            defaultDeviceListener = block
+            deviceListListener = block
         } else {
-            log.error("could not watch the default input device: \(status, privacy: .public)")
+            log.error("could not watch the list of devices: \(status, privacy: .public)")
         }
     }
 
-    private func removeDefaultDeviceListener() {
-        guard let defaultDeviceListener else { return }
-        var address = Self.defaultInputAddress
+    private func removeDeviceListListener() {
+        guard let deviceListListener else { return }
+        var address = Self.deviceListAddress
         AudioObjectRemovePropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject), &address,
-            DispatchQueue.main, defaultDeviceListener)
-        self.defaultDeviceListener = nil
+            DispatchQueue.main, deviceListListener)
+        self.deviceListListener = nil
     }
 
-    /// Points the running listener at whichever device is the default input now.
-    private func watchCurrentInputDevice() {
-        let device = Self.defaultInputDevice()
-        guard device != watchedDevice else { return }
-        removeDeviceListener()
-        guard device != AudioObjectID(kAudioObjectUnknown) else {
-            log.notice("no default input device to watch")
-            return
-        }
-        var address = Self.runningSomewhereAddress
-        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            Task { @MainActor in self?.inputActivityChanged() }
-        }
-        let status = AudioObjectAddPropertyListenerBlock(
-            device, &address, DispatchQueue.main, block)
-        if status == noErr {
-            deviceListener = block
-            watchedDevice = device
-            log.debug("watching input device \(device, privacy: .public)")
-        } else {
-            log.error("""
-                could not watch device \(device, privacy: .public) for input \
-                activity: \(status, privacy: .public)
-                """)
+    /// Listens to every microphone that is there now, and to none that has gone.
+    private func watchInputDevices() {
+        let there = Set(AudioDevices.allDeviceIDs().filter { AudioDevices.inputChannelCount(of: $0) > 0 })
+        for device in Set(deviceListeners.keys).subtracting(there) { stopWatching(device) }
+        for device in there where deviceListeners[device] == nil {
+            var address = Self.runningSomewhereAddress
+            let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+                Task { @MainActor in self?.inputActivityChanged() }
+            }
+            let status = AudioObjectAddPropertyListenerBlock(device, &address, DispatchQueue.main, block)
+            if status == noErr {
+                deviceListeners[device] = block
+            } else {
+                log.error("""
+                    could not watch device \(device, privacy: .public) for input \
+                    activity: \(status, privacy: .public)
+                    """)
+            }
         }
     }
 
-    private func removeDeviceListener() {
-        guard let deviceListener, watchedDevice != AudioObjectID(kAudioObjectUnknown) else { return }
+    private func stopWatching(_ device: AudioObjectID) {
+        guard let block = deviceListeners.removeValue(forKey: device) else { return }
         var address = Self.runningSomewhereAddress
-        AudioObjectRemovePropertyListenerBlock(
-            watchedDevice, &address, DispatchQueue.main, deviceListener)
-        self.deviceListener = nil
-        watchedDevice = AudioObjectID(kAudioObjectUnknown)
+        // For one that has gone there is nothing left to take it off, and that is no fault.
+        AudioObjectRemovePropertyListenerBlock(device, &address, DispatchQueue.main, block)
     }
 
     /// Something started or stopped using the input device. Find out who.
@@ -201,6 +192,11 @@ public final class MeetingMonitor {
 
     private static var defaultInputAddress = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDefaultInputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+
+    private static var deviceListAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDevices,
         mScope: kAudioObjectPropertyScopeGlobal,
         mElement: kAudioObjectPropertyElementMain)
 

@@ -9,6 +9,14 @@ import Testing
 @Suite("Link", .serialized)
 struct LinkTests {
 
+    /// A Mac that was not brought up to date yet has never heard of notes.
+    @Test("An answer from an older Mac is understood, and has no notes")
+    func olderMac() throws {
+        let old = #"{"id":"\#(UUID().uuidString)","stamp":"1","session":"cw==","insights":"aQ=="}"#
+        let result = try JSONDecoder().decode(LinkResult.self, from: Data(old.utf8))
+        #expect(result.notes == nil && result.session == Data("s".utf8))
+    }
+
     final class Desk: LinkDesk, @unchecked Sendable {
         let folder: URL
         private let lock = NSLock()
@@ -87,7 +95,7 @@ struct LinkTests {
     @Test("A name that points outside the folder is refused", arguments: ["../evil.json", "/etc/passwd", "a/b.m4a", ".hidden", "run.sh", "x\u{0}.m4a", ""])
     func escaping(_ name: String) {
         #expect(!LinkManifest.isAllowed(name))
-        #expect(LinkManifest.isAllowed("session.json") && LinkManifest.isAllowed("microphone.m4a"))
+        #expect(LinkManifest.isAllowed("session.json") && LinkManifest.isAllowed("notes.json") && LinkManifest.isAllowed("microphone.m4a"))
     }
 
     @Test("A file that changed on the way is not kept")
@@ -107,7 +115,7 @@ struct LinkTests {
         let (server, desk, secret, port) = try await pair()
         defer { server.stop() }
         let id = UUID()
-        desk.ready = [LinkResult(id: id, stamp: "2", session: Data("s".utf8), insights: Data("i".utf8))]
+        desk.ready = [LinkResult(id: id, stamp: "2", session: Data("s".utf8), insights: Data("i".utf8), notes: Data("n".utf8))]
         let client = try await LinkClient.connect(to: .hostPort(host: "127.0.0.1", port: port), secret: secret, device: "Phone")
         #expect(try await client.results(for: [id: "1"], choices: [id: Data("ticked".utf8)]) == desk.ready && desk.asked == [id: "1"])
         #expect(desk.decided == [id: Data("ticked".utf8)])

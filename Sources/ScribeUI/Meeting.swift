@@ -22,7 +22,9 @@ public struct TranscriptBlock: Identifiable {
             case .screen(let entry):
                 blocks.append(TranscriptBlock(id: entry.id, speaker: "On screen", start: entry.mediaTime, lines: [], screen: entry))
             case .speech(let line):
-                let person = session.person(for: line), speaker = person?.displayName ?? attribution.speaker(for: line).displayName
+                let person = session.person(for: line), side = attribution.speaker(for: line)
+                // Where it is not known, the time alone is more honest than a word for not knowing.
+                let speaker = person?.displayName ?? (side == .unattributed ? "" : side.displayName)
                 if let last = blocks.last, last.screen == nil, last.speaker == speaker, last.lines.count < 8,
                    line.startMediaTime - (last.lines.last?.endMediaTime ?? 0) < 20 {
                     blocks[blocks.count - 1].lines.append(line)

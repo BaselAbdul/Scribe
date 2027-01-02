@@ -47,8 +47,16 @@ details from this page, <b>github.com/BaselAbdul/Scribe</b>, and from nowhere el
 - **Finds what matters.** A short summary in plain English, decisions, promises, open questions.
 - **Proves it.** Under everything it found is a small button that plays the moment it was said.
   What nobody said is not shown.
+- **Puts first what matters.** Small talk and what was probably misheard are folded away, never
+  thrown away. You tell it what you care about, and it learns.
+- **Fills in your notes.** Jot down "ask about budget". Afterwards it says what was said about it.
 - **Remembers your promises.** Yours and other people's, from every meeting, in one list.
-- **Answers questions.** "What did we decide about the budget?"
+- **Answers questions.** "What did I promise this week?" gives the whole list, to tick off. "What did
+  Rishi say about the budget?" And then: "When is it due?" It can find a moment even when the words
+  were misheard.
+- **Says who speaks.** You and the others while you talk, and each person by name afterwards.
+- **Names your meetings.** After what they were about, when nobody else has.
+- **Gets you ready.** Before a meeting it shows what is still open with the people who are coming.
 - **Shows what it missed.** A strip under each summary shows every minute, and what became of it.
 - **Shares when you want.** With people, or with Claude or ChatGPT. You press send.
 - **Listens anywhere.** From your iPhone's Lock Screen, or from your Watch with your phone at home.
@@ -68,8 +76,8 @@ You need a Mac with an Apple chip and **macOS 26 or later**. 16 GB of memory or 
 2. Open it. Your Mac says that it could not check Scribe. Press **Done**, then open
    **System Settings → Privacy & Security**, scroll down, and press **Open Anyway**.
    You do this once.
-3. On the first page, press **Download** (Whisper, 874 MB) and **Get Ollama** (a free app that
-   runs the model which reads your meetings, 7.7 GB).
+3. On the first page, press **Get Everything** (3.3 GB, to hear well) and **Get Ollama** (a free
+   app that runs the model which reads your meetings, 7.7 GB). Meanwhile, try the sample meeting.
 
 [The guide](docs/Scribe_User_Guide.pdf) shows each step with pictures.
 
@@ -112,11 +120,13 @@ Measured on test meetings in which every word is known:
 
 | | Words that came out different |
 |---|---|
-| English, Urdu and Hindi mixed | 9 to 10 in 100 |
-| Clear English | 4 in 100 |
+| English, Urdu and Hindi, in eight kinds of meeting | **4 in 100** |
+| Clear English | 2 in 100 |
+| A noisy café | 6 in 100 |
+| Ten minutes in which nobody spoke | no invented words |
 
-Reading a one-hour meeting takes about 20 minutes on the Mac it was measured on, an M5. It waits
-while you record, and when the battery is low. **Check names and numbers before you rely on
+After a one-hour meeting, listening again takes about 15 minutes and reading it about 20, on the
+Mac it was measured on, an M5. Both wait while you record, and when the battery is low. **Check names and numbers before you rely on
 them.**
 
 **What it cannot do:** record the other side of a call on an iPhone (iOS does not allow it), read

@@ -174,6 +174,66 @@ struct DeepTranscriptRunnerTests {
         #expect(runner.pending == [bench.session.id])
     }
 
+    @Test("What nobody is waiting for waits for power, and what was asked for does not")
+    func goodMoment() async throws {
+        let bench = try Bench(helper: Self.good), runner = bench.runner()
+        var isGood = false, postponed: [UUID] = []
+        runner.moment = { isGood ? .good : .needsPower }
+        runner.onPostponed = { postponed.append($0) }
+        runner.momentRetry = .milliseconds(50)
+        runner.enqueue(bench.session.id)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(bench.starts == 0 && runner.pending == [bench.session.id])
+        #expect(postponed == [bench.session.id], "Said once, so that a summary does not wait for the charger")
+        isGood = true
+        #expect(await until { runner.status == .finished(bench.session.id) })
+        isGood = false
+        runner.enqueue(bench.session.id, asked: true)
+        #expect(await until { bench.starts == 2 })
+    }
+
+    @Test("A Mac that is always short of memory is not left without, and waits half an hour for a better moment")
+    func neverEnoughRoom() async throws {
+        let bench = try Bench(helper: Self.good), runner = bench.runner()
+        var clock = Date()
+        runner.now = { clock }
+        runner.moment = { .needsRoom }
+        runner.momentRetry = .milliseconds(20)
+        runner.enqueue(bench.session.id)
+        clock += DeepTranscriptRunner.roomPatience - 60
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(bench.starts == 0)
+        clock += 120
+        #expect(await until { runner.status == .finished(bench.session.id) })
+    }
+
+    @Test("One that was asked for goes before one that waits for a good moment")
+    func askedFirst() async throws {
+        let bench = try Bench(helper: Self.good), runner = bench.runner()
+        let first = bench.session, other = Session(title: "Another", createdAt: first.createdAt, duration: first.duration, tracks: first.tracks, transcript: first.transcript)
+        try bench.store.save(other)
+        for track in other.tracks { try FileManager.default.copyItem(at: bench.store.url(for: track, in: bench.session), to: bench.store.url(for: track, in: other)) }
+        runner.moment = { .needsPower }
+        runner.enqueue(other.id)
+        runner.enqueue(first.id, asked: true)
+        #expect(await until { runner.status == .finished(first.id) })
+        #expect(runner.pending == [other.id])
+    }
+
+    @Test("The transcript from before can be put back, and the better one is kept")
+    func putBack() async throws {
+        let bench = try Bench(helper: Self.good), runner = bench.runner()
+        runner.enqueue(bench.session.id)
+        #expect(await until { runner.status == .finished(bench.session.id) })
+        let better = try bench.store.load(id: bench.session.id)
+        #expect(better.transcript.map(\.text) == ["we ship the build on friday"])
+        let back = try #require(try bench.store.putBackTranscript(of: bench.session.id))
+        #expect(back.transcript.map(\.text) == ["we ship on friday"] && back.people == nil)
+        #expect(try bench.store.load(id: bench.session.id) == back)
+        // And forward again.
+        #expect(try bench.store.putBackTranscript(of: bench.session.id)?.transcript.map(\.text) == ["we ship the build on friday"])
+    }
+
     @Test("Asking twice runs once")
     func duplicatesCollapse() async throws {
         let bench = try Bench(helper: "sleep 0.2\n" + Self.good)

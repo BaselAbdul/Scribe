@@ -31,7 +31,7 @@ case "transcribe":
     do {
         let session = try SessionStore(root: folder.deletingLastPathComponent()).load(id: id)
         send(.progress(stage: "loading", fraction: 0))
-        var pass = DeepPass(session: session, folder: folder, models: models, engines: try await Engines.load(from: models)) { stage, fraction in
+        var pass = DeepPass(session: session, folder: folder, models: models, engines: try await Engines(models: models)) { stage, fraction in
             send(.progress(stage: stage, fraction: fraction))
         }
         pass.keepsVoices = arguments.contains("--voices")

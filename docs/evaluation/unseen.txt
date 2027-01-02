@@ -1,0 +1,69 @@
+// Two invented meetings that were written before the judge was tuned and not run while it was. They are only for
+// the last check before a release. Nobody here is real. Wednesday 30 December 2026.
+
+== School trip, planning
+Nadia: okay can we start, I only have twenty minutes
+You: yes, I have the list open
+Omar: sorry I was eating, go ahead
+Nadia: so the bus company wrote back, they want eighteen thousand for two buses {keyFact|risk}
+You: that is more than last year
+Nadia: it is, last year we paid fifteen
+Omar: my brother in law has a bus
+Nadia: haha no
+You: let us take them, there is no time to look for another one {decision}
+Nadia: okay fine for me
+Omar: fine
+Nadia: I will confirm the buses this afternoon {commitment Nadia 2026-12-30}
+You: what about the parents who have not signed
+Omar: nine of them have not sent the form back {keyFact|risk}
+You: I can call them on Monday {commitment You 2027-01-04}
+Omar: good because I am so bad on the phone
+Nadia: you are, we all know
+You: and the food
+Nadia: my daughter made a cake yesterday, it was terrible
+Omar: oh no
+Nadia: we still ate it
+You: the food, please
+Omar: sandwiches, and one of the children cannot eat nuts at all {risk|keyFact}
+Nadia: then no nuts for anybody, that is easier {decision}
+You: agreed
+Omar: who brings the first aid box {#aid openQuestion}
+Nadia: last year it was Farid but he has left
+You: let us ask the office, I do not know {#aid}
+Omar: it is so cold today
+Nadia: I know, my hands
+You: okay anything else
+Nadia: no that was it
+Omar: bye then
+You: bye bye
+
+== Dukan ka hisaab
+Salman: bhai awaaz aa rahi hai
+You: haan bolo
+Salman: achha to pichle hafte ka hisaab dekha maine
+You: kaisa raha
+Salman: bikri kam hui hai, sirf chaalis hazaar {keyFact|risk}
+You: pichli baar pachpan thi na
+Salman: haan
+You: baarish ki wajah se hoga
+Salman: shayad, pata nahi
+Hina: main ne naya saaman dekha hai, rang bohat acche hain
+You: theek hai
+Hina: supplier keh raha hai ke paisay pehle chahiye {risk|keyFact}
+Salman: yeh to mushkil hai
+You: usko bolo ke aadhe abhi aur aadhe baad mein {decision|idea|commitment}
+Hina: main usse aaj baat kar leti hoon {commitment Hina 2026-12-30}
+Salman: aur woh fridge phir kharab ho gaya {risk|keyFact}
+You: phir se
+Salman: haan awaaz kar raha hai
+You: main kal mistri ko bulata hoon {commitment You 2026-12-31}
+Salman: theek
+Hina: chai pi li aap ne
+You: abhi nahi
+Hina: main banati hoon
+Salman: mujhe bhi dena
+You: aur Eid ke liye kuch sochna hai kya {#eid openQuestion|idea}
+Salman: abhi bohat waqt hai, baad mein dekhenge {#eid}
+You: theek hai
+Salman: chalo phir milte hain
+Hina: okay bhai

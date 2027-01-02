@@ -50,6 +50,8 @@ public enum SoundSkeleton {
             } else if scalar == aspirate || scalar == "h" && previous.map(aspirated.contains) == true {
                 // پھ and ph are the sound Hindi writes फ, which is also its f.
                 if previous == "پ" || previous == "p" { key.removeLast(); key += "f" }
+            } else if previous == "\u{94D}", let sound = consonants[scalar], key.hasSuffix(sound) {
+                continue                                        // the च of अच्छा, the म of उम्मीद
             } else if let sound = consonants[scalar], !(scalar.isASCII && scalar == previous) {
                 key += sound
             }

@@ -1,0 +1,37 @@
+// An invented meeting in which nothing matters. The only right answer is an empty one.
+
+== Waiting for the others
+Tara: hello hello
+You: hi, can you hear me
+Tara: yes now I can hear you
+You: it was on mute sorry
+Tara: no problem
+You: where is everybody
+Tara: they are joining I think
+You: okay let us wait two minutes
+Tara: how is the weather there
+You: so hot, even the nights are hot now
+Tara: here it rained in the morning
+You: lucky you
+Tara: did you see the match yesterday
+You: only the last ten overs
+Tara: what a finish
+You: yaar I could not believe that catch
+Tara: my son was jumping on the sofa
+You: haha same here
+Rishi: hello sorry I am late
+You: no problem, we were just talking about the match
+Rishi: oh please do not tell me, I have not seen it yet
+Tara: okay okay we will not say anything
+Rishi: I was stuck in the lift for five minutes
+You: in the lift, really
+Rishi: yes the power went
+Tara: again, it went here also on Sunday
+You: is the client coming today
+Rishi: no they wrote that they are travelling
+You: okay then there is nothing for today
+Tara: fine for me
+Rishi: then we talk next time as usual
+You: yes, enjoy the match
+Rishi: thank you, bye
+Tara: bye bye

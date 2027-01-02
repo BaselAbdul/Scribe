@@ -1,0 +1,440 @@
+// An invented meeting, long and as untidy as real ones. Nobody here is real. The format is explained in
+// understanding-cases.txt. "Somebody" is a line whose speaker is not known, and "Screen" is what was on the
+// screen at that moment.
+
+== Long, noisy and badly heard
+Somebody: any questions
+Somebody: matlab
+Somebody: back now
+Somebody: then the then the other
+Somebody: so we moved it here
+Somebody: my internet is slow today
+Somebody: he can send the whole night to the team
+Somebody: see now it came
+Somebody: they can do a task and get off from there
+Somebody: data is not real
+Somebody: we have to kill the button and go
+Somebody: it was pending before
+Somebody: okay nice
+Somebody: we need to hire the near by Monday
+Somebody: I will be there for the kid I know
+Somebody: so the user comes here
+Somebody: the other one has the issue of the sea
+Somebody: my internet is slow today
+Somebody: you should have the coffee of the report
+Somebody: can you carry the day to the next one
+Somebody: wait I lost you
+Somebody: I will carry the jar to the area
+Somebody: people were confused
+Somebody: they will finish it on the sand day
+Somebody: she will call the may and the June
+Somebody: going to the to the calendar
+Somebody: I will be there for the kid I know
+Somebody: my internet is slow today
+Somebody: bilkul
+Somebody: the user has a three for the new one
+Somebody: you will get the whole thing in the mail
+Somebody: let the key change be on the page
+Somebody: four by four of that
+Somebody: I will send the signed contract to the client by Monday {#contract commitment}
+Somebody: next one is reports
+Somebody: I have to make the curry for the demo
+Somebody: can you carry the day to the next one
+Somebody: ye wala page
+Somebody: so we have this list
+Somebody: next one is reports
+Screen: Dashboard · User Management · 8 · Team Management · 4/4 · Calendar · December 24 2026 · Today · Week · Month
+Somebody: let the key change be on the page
+Somebody: last time also we discussed
+Somebody: the second tab yes
+Somebody: we have to kill the button and go
+Somebody: right
+Somebody: the cookie is for the server and the client has it
+Somebody: and then there is a filter
+Somebody: so the meeting is for the key and the car
+Somebody: so it will it will be the
+Somebody: sorry go ahead
+Somebody: don't worry about the colours
+Somebody: sahi hai
+Somebody: yes yes
+Somebody: and it shows a message
+Somebody: task can do a
+Somebody: this is only the demo
+Somebody: from the this one of
+Somebody: sorry go ahead
+Somebody: we need to hire the near by Monday
+Somebody: the second tab yes
+Somebody: it do like this that
+Somebody: are you in the office today
+Somebody: achha
+Somebody: the second tab yes
+Somebody: so we moved it here
+Somebody: okay so final decision {#fifteenth decision}
+Somebody: we launch on the fifteenth of January and not before {#fifteenth}
+Somebody: so the meeting is for the key and the car
+Somebody: and it shows a message
+Somebody: as I told you before
+Somebody: it will cost the money to the other hand
+Somebody: can you hear me
+Somebody: I have to make the curry for the demo
+Somebody: the font will change
+Somebody: last time also we discussed
+Somebody: the cookie is for the server and the client has it
+Somebody: so we have this list
+Somebody: sahi hai
+Somebody: I have to make the curry for the demo
+Somebody: you should have the coffee of the report
+Somebody: so you have to go to the sea and then the key
+Somebody: it do like this that
+Somebody: we have to kill the button and go
+Somebody: they can do a task and get off from there
+Somebody: can you carry the day to the next one
+Somebody: of the and get off from
+Somebody: then the then the other
+Somebody: can you carry the day to the next one
+Somebody: ye wala page
+Somebody: we will not do the tea for the user
+Somebody: the thing is
+Somebody: we will not do the tea for the user
+Somebody: we have to kill the button and go
+Somebody: I will be there for the kid I know
+Somebody: so the meeting is for the key and the car
+Somebody: user management it is it is
+Somebody: you should have the coffee of the report
+Somebody: if you click on this
+Somebody: let the key change be on the page
+Somebody: the other one has the issue of the sea
+Somebody: okay okay
+Somebody: can you carry the day to the next one
+Somebody: I will talk to finance about the forty thousand rupees {#finance commitment}
+Somebody: and then there is a filter
+Somebody: wait I lost you
+Somebody: and it shows a message
+Somebody: data is not real
+Somebody: haha
+Somebody: four by four of that
+Somebody: you will get the whole thing in the mail
+Somebody: right
+Somebody: I will give the hair to the manager
+Somebody: loading loading
+Somebody: in the old version it was different
+Somebody: you can export it
+Somebody: same thing here
+Somebody: we will take the card for the men
+Somebody: looks good to me
+Somebody: back now
+Somebody: see now it came
+Somebody: so this is the count
+Somebody: you should have the coffee of the report
+Somebody: going to the to the calendar
+Somebody: wait I lost you
+Somebody: right
+Somebody: can you repeat
+Somebody: the font will change
+Somebody: so moving on
+Somebody: we have to kill the button and go
+Somebody: the user has a three for the new one
+Somebody: let me share my screen
+Somebody: then the then the other
+Somebody: you can export it
+Somebody: the other one has the issue of the sea
+Somebody: the status is for the four of them
+Somebody: are you in the office today
+Somebody: the cookie is for the server and the client has it
+Somebody: so this is the count
+Somebody: and this is the total
+Somebody: as I told you before
+Somebody: haha
+Somebody: one problem is two of the payment tests are still failing {#payment risk}
+Somebody: ye wala page
+Somebody: no no you go ahead
+Somebody: theek hai
+Somebody: the second tab yes
+Somebody: so we have this list
+Somebody: yes yes
+Somebody: it was good
+Somebody: the font will change
+Screen: Save Changes · Cancel · Export to Excel · Reports · 24 rows
+Somebody: ye wala page
+Somebody: one second
+Somebody: ji ji
+Somebody: the thing is
+Somebody: I will give the hair to the manager
+Somebody: people were confused
+Somebody: data is not real
+Somebody: we will take the card for the men
+Somebody: of the and get off from
+Somebody: no I am good
+Somebody: they will finish it on the sand day
+Somebody: of the and get off from
+Somebody: on the reports page
+Somebody: ye wala page
+Somebody: the status is for the four of them
+Somebody: if you click on this
+Somebody: don't worry about the colours
+Somebody: makes sense
+Somebody: she will call the may and the June
+Somebody: so what I was saying
+Somebody: who is going to train the new support people {#support openQuestion}
+Somebody: we don't know yet {#support}
+Somebody: haan visible hai
+Somebody: they will finish it on the sand day
+Somebody: so this is the count
+Somebody: this part is done already
+Somebody: we have to kill the button and go
+Somebody: user management it is it is
+Somebody: so you have to go to the sea and then the key
+Somebody: she will call the may and the June
+Somebody: it takes some time
+Somebody: so what I was saying
+Somebody: hmm
+Somebody: is it visible now
+Somebody: then it goes to the next page
+Somebody: I will be there for the kid I know
+Somebody: let the key change be on the page
+Somebody: you will get the whole thing in the mail
+Somebody: abhi ke liye theek hai
+Somebody: one second
+Somebody: yes so reports
+Somebody: this is only the demo
+Somebody: four by four of that
+Somebody: next one is reports
+Somebody: task can do a
+Somebody: they said the door is for the back end team
+Somebody: the thing is
+Somebody: this may be the last one for the year
+Somebody: main kal tak design team se approval le lungi {#approval commitment}
+Somebody: let the key change be on the page
+Somebody: maybe later
+Somebody: it was good
+Somebody: no no you go ahead
+Somebody: last time also we discussed
+Somebody: and it shows a message
+Somebody: can you carry the day to the next one
+Somebody: ji ji
+Somebody: hum dekh lenge
+Somebody: so you have to go to the sea and then the key
+Somebody: so we have this list
+Somebody: of the and get off from
+Somebody: where were we
+Somebody: I can hardly say the cars are in the bar
+Somebody: can you carry the day to the next one
+Somebody: there was so much traffic
+Somebody: this may be the last one for the year
+Somebody: hmm
+Somebody: where were we
+Somebody: they said the door is for the back end team
+Somebody: this screen here
+Somebody: phone aa raha hai
+Somebody: matlab
+Somebody: so what I was saying
+Somebody: can you carry the day to the next one
+Somebody: they said the door is for the back end team
+Somebody: we are not going to build the mobile app this quarter {#mobile decision}
+Somebody: everybody agreed on that {#mobile}
+Somebody: then the then the other
+Somebody: so we moved it here
+Somebody: they said the door is for the back end team
+Somebody: it was pending before
+Somebody: we have to kill the button and go
+Somebody: I will check the rain from the back
+Somebody: and it shows a message
+Somebody: loading loading
+Somebody: you should have the coffee of the report
+Somebody: you will get the whole thing in the mail
+Somebody: the status is for the four of them
+Somebody: ji ji
+Somebody: we have to kill the button and go
+Somebody: so basically
+Somebody: the cookie is for the server and the client has it
+Somebody: right
+Somebody: and this is the total
+Somebody: we have to kill the button and go
+Somebody: so it will it will be the
+Somebody: same thing here
+Somebody: the font will change
+Somebody: the font will change
+Somebody: no no you go ahead
+Somebody: they will finish it on the sand day
+Somebody: they said the door is for the back end team
+Somebody: haha
+Somebody: they said the door is for the back end team
+Somebody: yes so reports
+Somebody: let the key change be on the page
+Somebody: so this one here
+Somebody: are you in the office today
+Somebody: no from home
+Somebody: the cookie is for the server and the client has it
+Screen: Inbox · 12 · Settings · Profile · Log out · Version 4.2
+Somebody: the client's budget is twelve lakh rupees in total {#lakh keyFact}
+Somebody: this screen here
+Somebody: so basically
+Somebody: I will check the rain from the back
+Somebody: task can do a
+Somebody: they will finish it on the sand day
+Somebody: it takes some time
+Somebody: can you repeat
+Somebody: okay nice
+Somebody: can you repeat
+Somebody: okay nice
+Somebody: user management it is it is
+Somebody: no from home
+Somebody: hum dekh lenge
+Somebody: user management it is it is
+Somebody: there was so much traffic
+Somebody: the second tab yes
+Somebody: if you click on this
+Somebody: loading loading
+Somebody: I will carry the jar to the area
+Somebody: and that was it that
+Somebody: so it will it will be the
+Somebody: they will finish it on the sand day
+Somebody: next one is reports
+Somebody: she will call the may and the June
+Somebody: yes yes
+Somebody: people were confused
+Somebody: and this is the total
+Somebody: so you have to go to the sea and then the key
+Somebody: then the then the other
+Somebody: right
+Somebody: so the meeting is for the key and the car
+Somebody: I will give the hair to the manager
+Somebody: we will take the card for the men
+Somebody: I can fix the login bug but only after Wednesday {#login commitment}
+Somebody: the thing is
+Somebody: so the meeting is for the key and the car
+Somebody: on the reports page
+Somebody: you will get the whole thing in the mail
+Somebody: theek hai
+Somebody: I will give the hair to the manager
+Somebody: can you carry the day to the next one
+Somebody: so it will it will be the
+Somebody: on the reports page
+Somebody: can you repeat
+Somebody: they said the door is for the back end team
+Somebody: wait I lost you
+Somebody: the font will change
+Somebody: she will call the may and the June
+Somebody: so we moved it here
+Somebody: can you carry the day to the next one
+Somebody: the status is for the four of them
+Somebody: you will get the whole thing in the mail
+Somebody: maybe later
+Somebody: this may be the last one for the year
+Somebody: don't worry about the colours
+Somebody: back now
+Somebody: so this is the count
+Somebody: it will cost the money to the other hand
+Somebody: I will check the rain from the back
+Somebody: loading loading
+Somebody: so we have this list
+Somebody: user management it is it is
+Somebody: next one is reports
+Somebody: the user has a three for the new one
+Somebody: this may be the last one for the year
+Somebody: last time also we discussed
+Somebody: looks good to me
+Somebody: don't worry about the colours
+Somebody: okay okay
+Somebody: bilkul
+Somebody: the status is for the four of them
+Somebody: I don't agree {#pricing disagreement}
+Somebody: I want to keep the old pricing and you want the new one {#pricing}
+Somebody: I will give the hair to the manager
+Somebody: are you in the office today
+Somebody: yes yes
+Somebody: we need to hire the near by Monday
+Somebody: going to the to the calendar
+Somebody: it is the same as before
+Somebody: this part is done already
+Somebody: I will carry the jar to the area
+Somebody: like you know
+Somebody: I will check the rain from the back
+Somebody: the other one has the issue of the sea
+Somebody: can you carry the day to the next one
+Somebody: I said the second tab
+Somebody: task can do a
+Somebody: see now it came
+Somebody: one second
+Somebody: I will put the sun on the table
+Somebody: so the meeting is for the key and the car
+Somebody: right
+Somebody: my internet is slow today
+Somebody: like you know
+Somebody: and it shows a message
+Somebody: right
+Somebody: now it is there
+Somebody: I will check the rain from the back
+Somebody: wait I lost you
+Somebody: the user has a three for the new one
+Somebody: no I am good
+Somebody: one second
+Somebody: I have to make the curry for the demo
+Somebody: how was your weekend
+Somebody: and it shows a message
+Somebody: you can export it
+Somebody: so we have this list
+Somebody: so we have this list
+Somebody: yes yes
+Somebody: we will not do the tea for the user
+Somebody: haan visible hai
+Somebody: changing what we said earlier {#twentieth decision}
+Somebody: the launch moves to the twentieth of January {#twentieth}
+Somebody: hum dekh lenge
+Somebody: no no you go ahead
+Somebody: then it goes to the next page
+Somebody: so we moved it here
+Somebody: in excel also
+Somebody: there was so much traffic
+Somebody: they can do a task and get off from there
+Somebody: I will be there for the kid I know
+Somebody: we have to kill the button and go
+Somebody: carry on please
+Somebody: see now it came
+Somebody: and that was it that
+Somebody: can you carry the day to the next one
+Somebody: ye wala page
+Somebody: he can send the whole night to the team
+Somebody: so you have to go to the sea and then the key
+Somebody: sahi hai
+Somebody: the other one has the issue of the sea
+Somebody: it was good
+Somebody: loading loading
+Somebody: the cookie is for the server and the client has it
+Somebody: I will give the hair to the manager
+Somebody: they said the door is for the back end team
+Somebody: okay nice
+Somebody: they can do a task and get off from there
+Somebody: sahi hai
+Somebody: so we have this list
+Somebody: they can do a task and get off from there
+Somebody: data is not real
+Somebody: makes sense
+Somebody: one second
+Somebody: and this is the total
+Somebody: I will check the rain from the back
+Somebody: he can send the whole night to the team
+Somebody: maybe later
+Somebody: we finished it last week
+Somebody: before we close {#minutes commitment}
+Somebody: I will share the minutes and the test report tonight {#minutes}
+Somebody: I will be there for the kid I know
+Somebody: no I am good
+Somebody: that is why
+Somebody: phone aa raha hai
+Somebody: no I am good
+Somebody: okay okay
+Somebody: my internet is slow today
+Somebody: hmm
+Somebody: let the key change be on the page
+Somebody: so the meeting is for the key and the car
+Somebody: user management it is it is
+Somebody: back now
+Somebody: we finished it last week
+Somebody: I will be there for the kid I know
+Somebody: ek minute
+Somebody: my internet is slow today
+Somebody: are you in the office today
+Somebody: haha
+Somebody: they can do a task and get off from there
+Somebody: and it shows a message

@@ -31,7 +31,7 @@ struct ModelManagementView: View {
             }
             if let failure {
                 Label(failure, systemImage: "exclamationmark.octagon.fill")
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -44,16 +44,11 @@ struct ModelManagementView: View {
 
     private var preamble: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Native Urdu and Hindi script comes from whisper.cpp, which needs its "
-                 + "weights on disk. The recommended model is a one-time "
-                 + "\(WhisperModel.recommended.formattedSize) download; once it is "
-                 + "installed, transcription runs entirely on this Mac and never touches "
-                 + "the network again.")
-            Text("A download resumes where it left off, and the installed weights are "
-                 + "excluded from Time Machine because they can always be fetched again.")
+            Text("Whisper writes down what is said, on this Mac and without internet. It is downloaded once, \(WhisperModel.recommended.formattedSize).")
+            Text("A download that is interrupted goes on where it stopped.")
                 .foregroundStyle(.secondary)
         }
-        .font(.caption)
+        .font(.sized(.caption))
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -63,37 +58,36 @@ struct ModelManagementView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(model.displayName)
-                    .font(.headline)
+                    .font(.sized(.headline))
                 if installedIDs.contains(model.id) {
                     Label("Installed", systemImage: "checkmark.circle.fill")
-                        .font(.caption)
+                        .font(.sized(.caption))
                         .foregroundStyle(Palette.ink)
                 }
                 if engine.settings.whisperModelID == model.id {
                     Text("In use")
-                        .font(.caption2.weight(.semibold))
+                        .font(.sized(.caption2).weight(.semibold))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(Palette.ink.opacity(0.18), in: Capsule())
                 }
                 Spacer(minLength: 8)
                 Text(model.formattedSize)
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
 
             Text(model.quality)
-                .font(.caption)
+                .font(.sized(.caption))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if isActive(model) {
                 activity
             } else if let bytes = partialBytes[model.id] {
-                Text("\(Format.bytes(bytes)) already fetched — a download will resume "
-                     + "from there.")
-                    .font(.caption2)
+                Text("\(Format.bytes(bytes)) are here already. The download goes on from there.")
+                    .font(.sized(.caption2))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
             }
@@ -111,13 +105,13 @@ struct ModelManagementView: View {
                 Text("\(Int((fraction * 100).rounded()))%"
                      + "  ·  \(Format.bytes(written)) of \(Format.bytes(total))"
                      + "  ·  \(Self.rate(bytesPerSecond))")
-                    .font(.caption2)
+                    .font(.sized(.caption2))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
         case .verifying:
             Label("Checking the downloaded file…", systemImage: "checkmark.shield")
-                .font(.caption)
+                .font(.sized(.caption))
                 .foregroundStyle(.secondary)
         case .notStarted, .installed, .failed:
             EmptyView()
@@ -169,7 +163,7 @@ struct ModelManagementView: View {
     private var storage: some View {
         HStack(spacing: 8) {
             Text(modelsDirectory.path(percentEncoded: false))
-                .font(.caption2)
+                .font(.sized(.caption2))
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .truncationMode(.middle)

@@ -21,6 +21,25 @@ struct UtterancePlanTests {
     }
 
     /// The promise the whole coverage display rests on.
+    /// A piece that began seven seconds before its first word put the answer before the
+    /// question.
+    @Test("A piece begins where somebody begins to speak, and never loses a soft start")
+    func tightened() {
+        // Two seconds of a café, a soft word, loud speech, and the café again.
+        let loudness = [Float](repeating: -52, count: 100) + [Float](repeating: -42, count: 20) + [Float](repeating: -28, count: 150) + [Float](repeating: -51, count: 130)
+        let piece = PlannedUtterance(start: 10, end: 18, speakerID: "a", source: .systemAudio)
+        let tight = UtterancePlan.tightened(piece, loudness: [Float](repeating: -60, count: 500) + loudness, hop: 0.02)
+        #expect(abs(tight.start - 11.75) < 0.05 && abs(tight.end - 15.65) < 0.05)
+        // Other tables talking, twelve decibels below.
+        let cafe = [Float](repeating: -60, count: 500) + (0..<350).map { Float(-36 + $0 % 5) } + [Float](repeating: -22, count: 50)
+        #expect(UtterancePlan.tightened(PlannedUtterance(start: 10, end: 18, speakerID: "a", source: .systemAudio), loudness: cafe, hop: 0.02).start > 16.5)
+        // All of one loudness: nothing to go by, so nothing is taken.
+        #expect(UtterancePlan.tightened(piece, loudness: [Float](repeating: -50, count: 1_000), hop: 0.02) == piece)
+        // A click does not count as somebody speaking.
+        var clicks = [Float](repeating: -60, count: 1_000); clicks[520] = -20; for index in 600..<700 { clicks[index] = -30 }
+        #expect(UtterancePlan.tightened(piece, loudness: clicks, hop: 0.02).start > 11.5)
+    }
+
     @Test("Every moment is accounted for exactly once", arguments: 0..<200)
     func spansTile(seed: Int) {
         var state = UInt64(seed) &* 0x9E37_79B9_7F4A_7C15 &+ 1

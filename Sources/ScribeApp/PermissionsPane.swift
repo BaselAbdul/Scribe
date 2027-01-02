@@ -17,7 +17,7 @@ struct PermissionsPane: View {
                 PermissionRow(
                     title: PrivacyPane.microphone.title,
                     systemImage: AudioSource.microphone.symbol,
-                    explanation: "Records your own voice from the selected input device.",
+                    explanation: "To hear you.",
                     status: permissions.microphone,
                     pane: .microphone,
                     actionTitle: permissions.microphone == .notDetermined ? "Request Access" : nil,
@@ -26,64 +26,40 @@ struct PermissionsPane: View {
                 PermissionRow(
                     title: PrivacyPane.screenAndSystemAudio.title,
                     systemImage: AudioSource.systemAudio.symbol,
-                    explanation: "Records everyone else in the call. This is a separate "
-                               + "permission from the microphone: macOS files it under "
-                               + "Privacy & Security → Screen & System Audio Recording, "
-                               + "not under Microphone.",
+                    explanation: "To hear the others in a call. It has its own place in System Settings, apart from the microphone.",
                     status: permissions.systemAudio,
                     pane: .screenAndSystemAudio,
                     actionTitle: "Check Again",
                     action: { permissions.requestSystemAudio() })
             } header: {
-                Text("Required to Record")
+                Text("What Scribe needs")
             } footer: {
-                Text("macOS only re-reads a changed grant when the app is relaunched, "
-                     + "so quit and reopen Scribe after granting one.")
-                    .font(.caption)
+                Text("After you change one, quit Scribe and open it again.")
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
             }
 
             Section {
                 if permissions.allGranted {
-                    Label("Everything needed to record is in place.",
+                    Label("Scribe has everything it needs.",
                           systemImage: "checkmark.circle.fill")
                         .foregroundStyle(Palette.ink)
                 } else {
-                    Label("Recording will be incomplete until the grants above are given.",
+                    Label("Something is missing, and a recording would not be complete.",
                           systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Palette.ink)
                 }
             }
 
             Section {
-                LabeledContent("Recorder state") {
-                    Text(engine.state.label)
+                // Nobody needs these to use Scribe. Somebody who reports a fault may be asked for them.
+                DisclosureGroup("For a fault report") {
+                    LabeledContent("State", value: engine.state.label)
+                    LabeledContent("Pieces of sound from the microphone", value: engine.micCallbacks.formatted())
+                    LabeledContent("Pieces of sound from the call", value: engine.systemTapCallbacks.formatted())
+                    LabeledContent("Listening to the call", value: engine.systemAudioActive ? "Yes" : "No")
+                    if let error = engine.lastError { Text(error).font(.sized(.caption)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
                 }
-                LabeledContent("Microphone callbacks") {
-                    Text("\(engine.micCallbacks)")
-                        .monospacedDigit()
-                }
-                LabeledContent("System audio callbacks") {
-                    Text("\(engine.systemTapCallbacks)")
-                        .monospacedDigit()
-                }
-                LabeledContent("System audio tap") {
-                    Text(engine.systemAudioActive ? "Active" : "Not running")
-                }
-                if let error = engine.lastError {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(Palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            } header: {
-                Text("Diagnostics")
-            } footer: {
-                Text("A tap that is active but never delivers a callback means the "
-                     + "system audio grant is missing, even though nothing was denied "
-                     + "out loud.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -92,9 +68,9 @@ struct PermissionsPane: View {
                 Button {
                     permissions.refresh()
                 } label: {
-                    Label("Re-check", systemImage: "arrow.clockwise")
+                    Label("Check Again", systemImage: "arrow.clockwise")
                 }
-                .help("Re-check every permission")
+                .help("Check every permission again")
             }
         }
         .onAppear { permissions.refresh() }
@@ -123,12 +99,12 @@ struct PermissionRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
                     Text(title)
-                        .font(.headline)
+                        .font(.sized(.headline))
                     PermissionBadge(status: status)
                 }
 
                 Text(explanation)
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -156,7 +132,7 @@ struct PermissionBadge: View {
 
     var body: some View {
         Label(text, systemImage: symbol)
-            .font(.caption.weight(.medium))
+            .font(.sized(.caption).weight(.medium))
             .foregroundStyle(tint)
     }
 

@@ -35,8 +35,11 @@ public struct WordScore: Sendable, Codable, Equatable {
 /// Devanagari and another writes Latin, and whether the right words were heard is
 /// a different question from which letters they were written in.
 ///
+/// In Urdu and Hindi letters words are compared by their consonants, whichever alphabet
+/// either side used, so that no recogniser is punished for its spelling.
+///
 /// Known limit: یہ and وہ have no consonants left once vowels are gone, so one
-/// taken for the other *across scripts* is not noticed.
+/// taken for the other is not noticed.
 public enum Scoring {
 
     // MARK: Words
@@ -51,11 +54,16 @@ public enum Scoring {
             for j in guess.indices {
                 cost[i + 1][j + 1] = min(cost[i][j + 1] + 1, cost[i + 1][j] + 1,
                                          cost[i][j] + (truth[i].matches(guess[j]) ? 0 : 1))
+                // One word written as two, on either side.
+                if j > 0, truth[i].matches(guess[j - 1], guess[j]) { cost[i + 1][j + 1] = min(cost[i + 1][j + 1], cost[i][j - 1]) }
+                if i > 0, guess[j].matches(truth[i - 1], truth[i]) { cost[i + 1][j + 1] = min(cost[i + 1][j + 1], cost[i - 1][j]) }
             }
         }
         var score = WordScore(referenceWords: truth.count, substituted: 0, missing: 0, invented: 0)
         var i = truth.count, j = guess.count
         while i > 0 || j > 0 {
+            if i > 0, j > 1, truth[i - 1].matches(guess[j - 2], guess[j - 1]), cost[i][j] == cost[i - 1][j - 2] { i -= 1; j -= 2; continue }
+            if i > 1, j > 0, guess[j - 1].matches(truth[i - 2], truth[i - 1]), cost[i][j] == cost[i - 2][j - 1] { i -= 2; j -= 1; continue }
             if i > 0, j > 0 {
                 let same = truth[i - 1].matches(guess[j - 1])
                 if cost[i][j] == cost[i - 1][j - 1] + (same ? 0 : 1) {
@@ -79,8 +87,17 @@ public enum Scoring {
         var key: String
 
         func matches(_ other: Token) -> Bool {
-            text == other.text || script != other.script && key == other.key
+            text == other.text || key == other.key && !(script == .latin && other.script == .latin)
+                // Many leave the dot out that makes a j a z: जरूरी for ज़रूरी.
+                || script == .devanagari && other.script == .devanagari && undotted == other.undotted
         }
+
+        func matches(_ first: Token, _ second: Token) -> Bool {
+            if script == .latin || first.script == .latin || second.script == .latin { return text == first.text + second.text }
+            return key.count > 1 && key == first.key + second.key
+        }
+
+        private var undotted: String { SoundSkeleton.wordKey(String(String.UnicodeScalarView(text.decomposedStringWithCanonicalMapping.unicodeScalars.filter { $0.value != 0x93C }))) }
     }
 
     private static func tokens(_ text: String) -> [Token] {

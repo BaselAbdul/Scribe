@@ -4,6 +4,7 @@ import ScribeAudio
 import ScribeCore
 import ScribeInsight
 import ScribeMind
+import ScribeTranscribe
 import ScribeUI
 import SwiftUI
 
@@ -20,6 +21,7 @@ final class Assistant {
     let thinking: ThinkingQueue
     let player = ProofPlayer()
 
+    @ObservationIgnored let meaning = MeaningIndex(model: OllamaMeaning())
     private(set) var insights: [UUID: MeetingInsights] = [:]
     private(set) var promises: [Promise] = []
     private(set) var hasLoaded = false
@@ -71,6 +73,7 @@ final class Assistant {
         thinking = ThinkingQueue(store: engine.store, model: model)
 
         thinking.onFinished = { [weak self] in self?.adopt($0) }
+        thinking.taste = { [weak self] in self?.taste ?? Taste() }
         engine.onMeetingReady = { [weak self] in self?.meetingIsReady($0) }
         engine.onBusy = { [weak self] isBusy in
             guard let self else { return }
@@ -84,11 +87,15 @@ final class Assistant {
                 self.thinking.release(.recording)
                 for id in self.corrected.keys { self.lookAgain(id) }
                 self.putIntoEnglish()
+                self.prepareMeaning()
             }
         }
         engine.deepTranscripts?.onWorking = { [weak self] isWorking in
             if isWorking { self?.thinking.hold(.improving) } else { self?.thinking.release(.improving) }
         }
+        engine.isReading = { [weak self] in self?.thinking.isReading == true }
+        engine.isCharging = PowerSource.isCharging
+        engine.deepTranscripts?.moment = { !PowerSource.isPlenty() ? .needsPower : MemoryRoom.isEnough(for: 3_500_000_000) ? .good : .needsRoom }
         engine.deepTranscripts?.wantsVoices = { [weak self] in self?.memory.remembersVoices == true }
         engine.deepTranscripts?.onVoices = { [weak self] id, voices in
             guard let self, self.memory.remembersVoices else { return }
@@ -133,13 +140,60 @@ final class Assistant {
 
     func checkHealth() async { health = await model.health() }
 
-    private func rebuild() {
-        let meetings = engine.sessions.compactMap { session in
+    /// How much of the reading model is there, while it is being downloaded.
+    private(set) var readerProgress: Double?
+    private(set) var readerProblem: String?
+    @ObservationIgnored private var readerDownload: Task<Void, Never>?
+
+    func downloadReader() {
+        guard readerDownload == nil else { return }
+        readerProblem = nil
+        readerProgress = 0
+        readerDownload = Task { [weak self] in
+            do {
+                try await OllamaClient().pull { now in Task { @MainActor in if self?.readerDownload != nil { self?.readerProgress = now } } }
+            } catch is CancellationError {} catch {
+                self?.readerProblem = "The download stopped. Check that Ollama is open, that there is internet, and that 8 GB are free. It goes on where it stopped."
+            }
+            self?.readerDownload = nil
+            self?.readerProgress = nil
+            await self?.checkHealth()
+            self?.thinking.poke()
+        }
+    }
+
+    func cancelReader() { readerDownload?.cancel() }
+
+    /// Every meeting that was read, with what was found in it.
+    var readMeetings: [LedgerMeeting] {
+        engine.sessions.filter { $0.isSample != true }.compactMap { session in
             insights[session.id].map { LedgerMeeting(id: session.id, title: session.title, date: session.createdAt, people: session.people ?? [], insights: $0) }
         }
+    }
+
+    /// The meeting that a question is to be about, for the Ask page to take up.
+    var askingAbout: UUID?
+
+    func askAbout(_ id: UUID) {
+        askingAbout = id
+        engine.settings.selectedPane = MainWindowView.Pane.ask.rawValue
+    }
+
+    /// Names as they are known from every meeting.
+    var everybody: [String] { AskEngine.Voices(engine.sessions).everybody }
+
+    private func rebuild() {
+        let meetings = readMeetings
         let now = PromiseLedger.build(from: meetings, apart: memory.apart)
         if now != promises { promises = now }
+        spotlight?.cancel()
+        // Once after many changes, and not for each.
+        spotlight = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { self?.refreshSpotlight() }
+        }
     }
+    @ObservationIgnored private var spotlight: Task<Void, Never>?
 
     // MARK: Meetings
 
@@ -180,9 +234,11 @@ final class Assistant {
 
     private func adopt(_ found: MeetingInsights) {
         insights[found.sessionID] = found
+        if let title = found.title { engine.nameAfterContent(found.sessionID, title) }
         rebuild()
         if let session = session(found.sessionID) { try? shelf.refresh(session, insights: found) }
         onUnderstood(found)
+        prepareMeaning()
     }
 
     /// Set by the parts that act on a finished meeting.
@@ -203,6 +259,7 @@ final class Assistant {
         Task { [engine] in await engine.refreshSearchIndex() }
         activityVersion += 1
         insights[id] = nil
+        Task { [meaning] in await meaning.remove(id) }
         // Deleted here means gone from what Claude and ChatGPT can read, too.
         shelf.withdraw(id)
         if player.playing?.session == id { player.stop() }
@@ -213,10 +270,16 @@ final class Assistant {
 
     private var voicesURL: URL { folder.appendingPathComponent("voices.json") }
 
-    /// Who a voice might be. Only ever a question.
-    func guess(_ person: SessionPerson, in id: UUID) -> String? {
-        guard memory.remembersVoices, person.name == nil, !person.isUser else { return nil }
-        return voices.suggestion(for: person.id, in: id)
+    /// Who a voice might be, and why. Only ever a question.
+    func guesses(in session: Session) -> [String: NameSuggestion] {
+        let people = session.people ?? []
+        var found = NameFinder.suggestions(in: session.transcript, people: people, invited: session.invited ?? [])
+        if memory.remembersVoices {
+            for person in people where person.name == nil && !person.isUser {
+                if let name = voices.suggestion(for: person.id, in: session.id) { found[person.id] = NameSuggestion(name: name, reason: "They sound like somebody you have named before.") }
+            }
+        }
+        return found
     }
 
     func name(_ person: SessionPerson, _ name: String, in id: UUID) {
@@ -303,6 +366,8 @@ final class Assistant {
             engine.report("The correction could not be saved: \(error.localizedDescription)")
             return
         }
+        let learned = ExpectedWords.learned(from: line.text, to: text)
+        if !learned.isEmpty { engine.settings.learnedWords = Array((learned + engine.settings.learnedWords.filter { !learned.contains($0) }).prefix(50)) }
         // Out of date only because of an earlier correction that is still being looked at.
         let wasCurrent = corrected[id]?.isEmpty == false || insights[id]?.transcriptFingerprint == TranscriptIndex.fingerprint(of: session.transcript)
         guard engine.change(id, { _ = corrections.apply(to: &$0) }) != nil else { return }
@@ -378,16 +443,77 @@ final class Assistant {
 
     // MARK: Asking
 
-    func ask(_ question: String, only id: UUID? = nil) async throws -> Answer {
+    func ask(_ question: String, only id: UUID? = nil, earlier: [String] = []) async throws -> Answer {
         guard !isBusy, !engine.state.isActive else { throw MindError.recording }
         let index = await engine.currentSearchIndex(), known = Array(insights.values), model = model, name = "ask"
         guard !isBusy, !engine.state.isActive else { throw MindError.recording }
-        let asking = Task.detached(priority: .userInitiated) { try await AskEngine(model: model).ask(question, index: index, insights: known, only: id) }
+        let sessions = engine.sessions, meaning = meaning
+        let asking = Task.detached(priority: .userInitiated) { try await AskEngine(model: model, meaning: meaning).ask(question, index: index, insights: known, only: id, earlier: earlier, voices: .init(sessions)) }
         // Kept where a recording can find it, and passed on when Stop is pressed.
         let watch = Task { await withTaskCancellationHandler { _ = await asking.result } onCancel: { asking.cancel() } }
         work[name]?.cancel()
         work[name] = watch
         do { return try await withTaskCancellationHandler { try await asking.value } onCancel: { asking.cancel() } } catch is CancellationError where isBusy { throw MindError.recording }
+    }
+
+    // MARK: Meaning
+
+    /// Whether moments can be found by what they mean.
+    private(set) var canFindMeaning = false
+    /// How many meetings are ready for it.
+    private(set) var meaningCount = 0
+
+    /// Reads what is known, and then works out the meetings that are missing, one by one and
+    /// only while nothing else needs the Mac.
+    func prepareMeaning() {
+        guard work["meaning"] == nil else { return }
+        let model = OllamaMeaning()
+        run("meaning") { [weak self] in
+            defer { self?.work["meaning"] = nil }
+            guard await model.isReady() else { self?.canFindMeaning = false; return }
+            self?.canFindMeaning = true
+            guard let self else { return }
+            let store = self.engine.store
+            for session in self.engine.sessions where !session.transcript.isEmpty {
+                guard !Task.isCancelled else { return }
+                let words = TranscriptIndex.fingerprint(of: session.transcript), url = store.directory(for: session.id).appendingPathComponent(MeetingMeaning.fileName)
+                if await self.meaning.has(session.id, words) { continue }
+                if let known = await Task.detached(priority: .utility, operation: { (try? Data(contentsOf: url)).flatMap(MeetingMeaning.init) }).value, known.fingerprint == words {
+                    await self.meaning.put(known, for: session.id)
+                    self.meaningCount = await self.meaning.count
+                    continue
+                }
+                guard session.duration >= 30, !session.isAlwaysListening, self.isFreeForMeaning else { continue }
+                // Never brought back from iCloud for this. Then the words have to do.
+                let sound = store.soundIsInCloud(session) ? nil : store.playbackURL(for: session)
+                guard let fresh = try? await MeaningIndex.understand(session, fingerprint: words, with: model, clip: { range in sound.flatMap { SoundClip.wave(from: $0, range) } }),
+                      !Task.isCancelled, FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path) else { continue }
+                try? fresh.encoded().write(to: url, options: .atomic)
+                await self.meaning.put(fresh, for: session.id)
+                self.meaningCount = await self.meaning.count
+            }
+            await model.unload()
+        }
+    }
+
+    /// Gives Ollama the model that was just downloaded, and begins.
+    func installMeaning() {
+        Task {
+            let folder = WhisperModelStore.standardDirectory
+            do { try await OllamaMeaning().create(from: ModelSet.meaning.files.map { (folder.appendingPathComponent($0.fileName), $0.sha256) }) } catch {
+                engine.report("Search by meaning could not be set up in Ollama. Check that it is open, and try again from Ask.")
+                return
+            }
+            prepareMeaning()
+        }
+    }
+
+    private var isFreeForMeaning: Bool { !isBusy && !engine.state.isActive && engine.deepTranscripts?.isWorking != true && !thinking.isReading && PowerSource.isEnough() }
+
+    /// The likeliest moments by their sound, whatever was written down for them.
+    func listenFor(_ question: String, only id: UUID? = nil) async -> [MeaningIndex.Place] {
+        guard !isBusy, !engine.state.isActive else { return [] }
+        return (try? await meaning.search(question, in: id.map { [$0] }, limit: 8)) ?? []
     }
 
     private func keepEnglish(_ id: UUID) {
@@ -427,8 +553,20 @@ final class Assistant {
 
     // MARK: For the views
 
+    /// What Scribe has learned from findings that were put aside or ticked.
+    var taste: Taste { Taste.learned(from: Array(insights.values), since: memory.tasteSince ?? .distantPast) }
+
+    func forgetTaste() { memory.tasteSince = Date() }
+
+    /// Takes a finding out of the fold that the second opinion put it in.
+    func keep(_ insight: Insight, in id: UUID) {
+        guard var meeting = insights[id], let index = meeting.insights.firstIndex(where: { $0.id == insight.id }) else { return }
+        meeting.insights[index].verdict = .real
+        save(meeting)
+    }
+
     func actions(for session: Session) -> InsightActions {
-        InsightActions(play: { [weak self] in self?.play($0, of: session) },
+        var actions = InsightActions(play: { [weak self] in self?.play($0, of: session) },
                        isPlaying: { [weak self] in self?.player.isPlaying($0, in: session.id) == true },
                        setState: { [weak self] insight, state in self?.setState(state, for: insight, in: session.id) },
                        copy: Self.copy,
@@ -437,6 +575,8 @@ final class Assistant {
                            return AnyView(ReminderForm(action: action, assistant: self))
                        },
                        silence: engine.state.isActive ? "Stop recording to listen, or the sound would be recorded too." : nil)
+        actions.keep = { [weak self] in self?.keep($0, in: session.id) }
+        return actions
     }
 
     func play(_ evidence: Evidence, of session: Session) {
@@ -459,6 +599,10 @@ struct AssistantMemory: Codable, Equatable {
     var timing = BriefTiming()
     var yourName: String?
     var remembersVoices = false
+    /// What was learned from before this is forgotten.
+    var tasteSince: Date?
+    /// Names of meetings and open promises, not what was said.
+    var isInSpotlight = true
 
     init() {}
 
@@ -470,6 +614,8 @@ struct AssistantMemory: Codable, Equatable {
         timing = (try? c.decode(BriefTiming.self, forKey: .timing)) ?? BriefTiming()
         yourName = try? c.decode(String.self, forKey: .yourName)
         remembersVoices = (try? c.decode(Bool.self, forKey: .remembersVoices)) ?? false
+        tasteSince = try? c.decode(Date.self, forKey: .tasteSince)
+        isInSpotlight = (try? c.decode(Bool.self, forKey: .isInSpotlight)) ?? true
     }
 
     static func load(from url: URL) -> AssistantMemory {

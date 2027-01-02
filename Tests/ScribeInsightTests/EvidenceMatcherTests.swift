@@ -69,6 +69,17 @@ struct EvidenceMatcherTests {
         #expect(EvidenceMatcher.match(quote: "budget is forty lakh", in: [line("Budget is forty lakh", 1, .screen)])?.origin == .screen)
     }
 
+    /// A recogniser can write forty seconds as one line. Every quote from it used to be
+    /// refused, and the meeting was then said to have decided nothing.
+    @Test("One long line is one place, however long it lasted")
+    func oneLongLine() {
+        let long = EvidenceLine(id: UUID(), text: "so we agreed to ship the new build on Friday", start: 10, end: 51, origin: .speech)
+        #expect(EvidenceMatcher.match(quote: "ship the new build on Friday", in: [long])?.lineIDs == [long.id])
+        // Over several lines the limit stands.
+        let apart = [EvidenceLine(id: UUID(), text: "we ship", start: 0, end: 20, origin: .speech), EvidenceLine(id: UUID(), text: "it Friday", start: 20, end: 41, origin: .speech)]
+        #expect(EvidenceMatcher.match(quote: "we ship it Friday", in: apart) == nil)
+    }
+
     @Test("The earliest place it was said is the one shown")
     func firstMatchWins() {
         let twice = [Self.lines[0], Self.lines[4], EvidenceLine(id: UUID(), text: Self.texts[0], start: 90, end: 94, origin: .speech)]

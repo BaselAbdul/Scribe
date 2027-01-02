@@ -8,6 +8,8 @@ public struct InsightActions {
     /// The proof being heard now.
     public var isPlaying: (Evidence) -> Bool
     public var setState: (Insight, InsightState) -> Void
+    /// Takes a finding out of a fold again. `nil` where that cannot be done.
+    public var keep: ((Insight) -> Void)?
     public var copy: (String) -> Void
     /// What is shown to add a reminder for a finding, or `nil` when it is not one to
     /// offer: somebody else's, unclear, or already answered.
@@ -121,12 +123,12 @@ public struct InsightRow: View {
     private var tick: some View {
         Button { actions.setState(insight, isDone ? .open : .done) } label: {
             Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: TextSize.target > 40 ? 24 : 18)).foregroundStyle(isDone ? AnyShapeStyle(Palette.ink) : AnyShapeStyle(Palette.quiet))
+                .font(.sized(TextSize.target > 40 ? 24 : 18)).foregroundStyle(isDone ? AnyShapeStyle(Palette.ink) : AnyShapeStyle(Palette.quiet))
                 .frame(width: TextSize.target, height: TextSize.target).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(isDone ? "Mark as not done" : "Mark as done")
-        .accessibilityLabel(isDone ? "Done. Mark as not done" : "Mark as done")
+        .accessibilityLabel("\(isDone ? "Done. Mark as not done" : "Mark as done"): \(insight.text)")
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
     }
 
@@ -154,7 +156,7 @@ public struct InsightRow: View {
             Image(systemName: "ellipsis").frame(width: TextSize.target, height: TextSize.target).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().foregroundStyle(Palette.quiet)
-        .help("More for this line").accessibilityLabel("More for this line")
+        .help("More for: \(insight.text)").accessibilityLabel("More for: \(insight.text)")
     }
 
     @ViewBuilder private var choices: some View {
@@ -164,6 +166,7 @@ public struct InsightRow: View {
         }
         Button("Copy", systemImage: "doc.on.doc") { actions.copy(insight.text) }
         Divider()
+        if !insight.isProminent, let keep = actions.keep { Button("This Matters", systemImage: "arrow.up.circle") { keep(insight) } }
         Button("This Is Wrong", systemImage: "hand.thumbsdown") { actions.setState(insight, .dismissed(.wrong)) }
         Button("Not Important", systemImage: "minus.circle") { actions.setState(insight, .dismissed(.notImportant)) }
         Button("Already Listed", systemImage: "square.on.square") { actions.setState(insight, .dismissed(.duplicate)) }
@@ -216,6 +219,80 @@ public struct InsightSection: View {
             }
         }
         .card()
+    }
+}
+
+/// Findings that were put aside, closed until somebody wants them.
+public struct FoldedSection: View {
+    var section: MeetingPageModel.Section
+    var actions: InsightActions
+    @State private var isOpen = false
+
+    public init(_ section: MeetingPageModel.Section, actions: InsightActions) {
+        self.section = section
+        self.actions = actions
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { isOpen.toggle() } label: {
+                HStack(spacing: 6) {
+                    Label(section.title, systemImage: section.symbol).sectionTitle()
+                    Text("\(section.rows.count)").quiet().monospacedDigit()
+                    Spacer()
+                    Image(systemName: isOpen ? "chevron.up" : "chevron.down").foregroundStyle(Palette.quiet).accessibilityHidden(true)
+                }
+                .frame(minHeight: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("\(section.title), \(section.rows.count)").accessibilityValue(isOpen ? "open" : "closed")
+            if isOpen {
+                ForEach(section.rows) { row in
+                    Divider().opacity(0.6)
+                    InsightRow(row, actions: actions)
+                }
+            }
+        }
+        .card()
+    }
+}
+
+// MARK: - What it was about
+
+/// The parts of a meeting, each a place to jump to.
+public struct OutlineCard: View {
+    var parts: [Outline.Part]
+    var jump: ((TimeInterval) -> Void)?
+
+    public init(_ parts: [Outline.Part], jump: ((TimeInterval) -> Void)? = nil) {
+        self.parts = parts
+        self.jump = jump
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Label("What it was about", systemImage: "list.bullet.indent").sectionTitle().padding(.bottom, 4)
+            ForEach(parts) { part in
+                if let jump {
+                    Button { jump(part.start) } label: { line(part).contentShape(Rectangle()) }.buttonStyle(.plain).help("Read from here")
+                } else { line(part) }
+                if part.id != parts.last?.id { Divider().opacity(0.4) }
+            }
+        }
+        .card(isUnderstood: true)
+    }
+
+    private func line(_ part: Outline.Part) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.medium) {
+            Text(formatDuration(part.start)).font(TextSize.small).monospacedDigit().foregroundStyle(Palette.quiet).frame(minWidth: 44, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(part.title).font(TextSize.strongFinding)
+                if !part.isChat, !part.gist.isEmpty { Text(part.gist).font(TextSize.small).foregroundStyle(Palette.quiet).fixedSize(horizontal: false, vertical: true) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 7)
+        .opacity(part.isChat ? 0.55 : 1)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -358,10 +435,10 @@ public struct PromiseRow: View {
     public var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.medium) {
             Button { setDone(!isDone) } label: {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle").font(.system(size: TextSize.target > 40 ? 24 : 18))
+                Image(systemName: isDone ? "checkmark.circle.fill" : "circle").font(.sized(TextSize.target > 40 ? 24 : 18))
                     .foregroundStyle(isDone ? AnyShapeStyle(Palette.ink) : AnyShapeStyle(Palette.quiet)).frame(width: TextSize.target, height: TextSize.target).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).help(isDone ? "Mark as not done" : "Mark as done").accessibilityLabel(isDone ? "Done. Mark as not done" : "Mark as done")
+            .buttonStyle(.plain).help(isDone ? "Mark as not done" : "Mark as done").accessibilityLabel("\(isDone ? "Done. Mark as not done" : "Mark as done"): \(promise.text)")
             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
             VStack(alignment: .leading, spacing: 6) {
                 Text(promise.text).font(TextSize.strongFinding).lineSpacing(3).strikethrough(isDone)

@@ -42,7 +42,8 @@ struct ListenScreen: View {
                 } else if let ending = listener.lastEnding { ended(ending) }
                 sending
             }
-            .padding(.horizontal, 2)
+            // The dots for the pages are on the right, and do not belong on the button.
+            .padding(.leading, 4).padding(.trailing, 8)
         }
         .containerBackground(for: .navigation) { WatchWash() }
         .navigationTitle("Scribe")

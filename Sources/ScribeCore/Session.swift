@@ -115,6 +115,13 @@ public struct Session: Sendable, Codable, Identifiable, Equatable {
     /// nobody has listened for separate voices yet.
     public var people: [SessionPerson]?
 
+    /// Who was invited, by the calendar event the recording was named after. Their names are
+    /// likely to be said, and they are likely to be the voices in it.
+    public var invited: [String]?
+
+    /// An invented one, to try things on. It counts for nothing.
+    public var isSample: Bool?
+
     /// Where the title came from.
     ///
     /// Exists so that automatic naming can never overwrite a name the user
@@ -381,6 +388,11 @@ public struct Session: Sendable, Codable, Identifiable, Equatable {
         return sentence
     }
 
+    /// Whether it still has the name that the clock gave it.
+    public var isUnnamed: Bool {
+        titleSource != .user && titleSource != .calendar && title.range(of: #"^(Recording|Conversation) \S+ \d{1,2}, \d{1,2}[:.]\d{2}$"#, options: .regularExpression) != nil
+    }
+
     public static func defaultTitle(for date: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "MMM d, HH:mm"
@@ -557,7 +569,8 @@ public struct SessionStore: Sendable {
         }
         return entries
             .compactMap { UUID(uuidString: $0.lastPathComponent) }
-            .compactMap { try? load(id: $0) }
+            .sideBySide { try? load(id: $0) }
+            .compactMap(\.self)
             .sorted { $0.createdAt > $1.createdAt }
     }
 
@@ -593,8 +606,12 @@ public struct SessionStore: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
-        let url = directory(for: session.id)
-            .appendingPathComponent(BulkTranscription.archiveFileName(at: date))
+        // The name has the time to a second, and two in one second are still two.
+        var date = date, url = directory(for: session.id).appendingPathComponent(BulkTranscription.archiveFileName(at: date))
+        while FileManager.default.fileExists(atPath: url.path) {
+            date += 1
+            url = directory(for: session.id).appendingPathComponent(BulkTranscription.archiveFileName(at: date))
+        }
         try encoder.encode(document).write(to: url, options: .atomic)
         return url
     }
@@ -609,6 +626,34 @@ public struct SessionStore: Sendable {
         session.transcript = segments
         try save(session)
         return session
+    }
+
+    /// Puts the transcript from before the last change back, and keeps the one there is now.
+    ///
+    /// - Returns: `nil` when there is none from before.
+    public func putBackTranscript(of id: UUID) throws -> Session? {
+        guard let last = archivedTranscriptURLs(for: id).last else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let before = try decoder.decode(TranscriptExportDocument.self, from: Data(contentsOf: last)).segments
+        var session = try load(id: id)
+        try archiveTranscript(of: session)
+        session.transcript = before
+        // Whoever speaks in it. An older one was made before voices were told apart.
+        let speaking = Set(before.compactMap(\.speakerID))
+        session.people = (session.people ?? []).filter { speaking.contains($0.id) }
+        if session.people?.isEmpty == true { session.people = nil }
+        try save(session)
+        return session
+    }
+
+    /// Whether any of a recording's sound has been moved to iCloud. Only looks, and does not
+    /// ask for it.
+    public func soundIsInCloud(_ session: Session) -> Bool {
+        session.tracks.contains { track in
+            var facts = stat()
+            return stat(url(for: track, in: session).path, &facts) == 0 && facts.st_flags & UInt32(SF_DATALESS) != 0
+        }
     }
 
     /// Superseded transcripts kept beside a recording, newest last.

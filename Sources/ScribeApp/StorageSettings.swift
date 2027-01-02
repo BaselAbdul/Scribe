@@ -48,10 +48,10 @@ struct StorageSettings: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(current.path(percentEncoded: false))
                             .textSelection(.enabled)
-                            .font(.callout)
+                            .font(.sized(.callout))
                         Text(isDefault ? "The default folder in your Documents."
                                        : volumeDescription)
-                            .font(.caption)
+                            .font(.sized(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -71,26 +71,17 @@ struct StorageSettings: View {
                 if engine.state.isActive {
                     Label("The folder cannot be changed while a recording is running.",
                           systemImage: "info.circle")
-                        .font(.caption)
+                        .font(.sized(.caption))
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                Text("Recordings are saved in")
+                Text("Where recordings are kept")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("""
-                        Choosing a folder changes where new recordings are written. \
-                        Recordings you have already made stay where they are, and \
-                        Scribe offers to move them when you pick the new folder.
-                        """)
-                    Text("""
-                        An external disk works as well as the internal one, with one \
-                        difference worth knowing: if it is not connected when you start \
-                        recording, Scribe saves to your Documents folder instead rather \
-                        than refusing to record. It tells you here when that happens.
-                        """)
+                    Text("New recordings go there. Scribe offers to move the ones you have.")
+                    Text("If it is on another disk and that is not connected, Scribe records into your Documents folder instead, and says so here.")
                 }
-                .font(.caption)
+                .font(.sized(.caption))
                 .foregroundStyle(.secondary)
             }
 
@@ -102,12 +93,12 @@ struct StorageSettings: View {
                         Image(systemName: "externaldrive.trianglebadge.exclamationmark")
                             .foregroundStyle(Palette.ink)
                     }
-                    .font(.callout)
+                    .font(.sized(.callout))
                     Text("""
                         Reconnect the disk and Scribe will use it again for the next \
                         recording. Nothing has been deleted.
                         """)
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
                 } header: {
                     Text("That folder cannot be reached")
@@ -115,23 +106,23 @@ struct StorageSettings: View {
             }
 
             Section {
-                LabeledContent("On this volume", value: freeSpaceDescription)
-                LabeledContent("Recordings here", value: storedDescription)
+                LabeledContent("Free on this disk", value: freeSpaceDescription)
+                LabeledContent("Your recordings", value: storedDescription)
                 if isMoving {
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: Double(moveProgress.done),
                                      total: Double(max(moveProgress.total, 1)))
                         Text("Moving \(moveProgress.done) of \(moveProgress.total)…")
-                            .font(.caption)
+                            .font(.sized(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
                 if let outcome {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(outcome.summary).font(.callout)
+                        Text(outcome.summary).font(.sized(.callout))
                         ForEach(outcome.failures, id: \.name) { failure in
                             Text("\(failure.name): \(failure.reason)")
-                                .font(.caption)
+                                .font(.sized(.caption))
                                 .foregroundStyle(.secondary)
                         }
                     }

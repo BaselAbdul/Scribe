@@ -27,7 +27,7 @@ public enum Invented {
         let l = first.transcript
         func proof(_ i: Int, _ quote: String? = nil) -> Evidence { Evidence(lineIDs: [l[i].id], quote: quote ?? l[i].text, start: l[i].startMediaTime, end: l[i].endMediaTime, origin: .speech) }
         let calendar = Calendar.current, today = calendar.startOfDay(for: now)
-        let found = [
+        var found = [
             Insight(kind: .commitment, text: "Look at the failing payment cases and send an update", ownerID: "you", duePhrase: "today", dueDate: today, evidence: [proof(2)], certainty: .sure),
             Insight(kind: .commitment, text: "Tell the client that the release moves to Monday", ownerID: "you", evidence: [proof(5, "I will inform the client myself")]),
             Insight(kind: .commitment, text: "Talk to the finance team about the hosting budget", ownerID: "speaker-1", duePhrase: "بدھ", dueDate: today.addingTimeInterval(3 * day), evidence: [proof(9)]),
@@ -38,8 +38,13 @@ public enum Invented {
             Insight(kind: .risk, text: "The client has not approved the final design", evidence: [proof(4)]),
             Insight(kind: .keyFact, text: "The hosting budget is 40,000 rupees, of which 30,000 is spent", evidence: [proof(6)], certainty: .unclear),
         ]
+        for (text, kind, line) in [("Tara's internet is slow today", InsightKind.keyFact, 1), ("The blue looks better than the old one", .keyFact, 3)] {
+            var small = Insight(kind: kind, text: text, evidence: [proof(line)])
+            small.verdict = .trivial
+            found.append(small)
+        }
         let total = first.duration
-        let insights = MeetingInsights(sessionID: first.id, transcriptFingerprint: TranscriptIndex.fingerprint(of: first.transcript), modelID: "gemma4:12b", brief: [
+        var insights = MeetingInsights(sessionID: first.id, transcriptFingerprint: TranscriptIndex.fingerprint(of: first.transcript), modelID: "gemma4:12b", brief: [
             BriefLine(text: "The new release ships on Monday, because the client has not approved the final design.", insightIDs: [found[3].id]),
             BriefLine(text: "You will look at the failing payment cases today and tell the client about the new date.", insightIDs: [found[0].id]),
             BriefLine(text: "Rishi will talk to finance before any new money is spent.", insightIDs: [found[2].id]),
@@ -47,6 +52,16 @@ public enum Invented {
             CoverageSpan(start: 0, end: total * 0.05, status: .smallTalk), CoverageSpan(start: total * 0.05, end: total * 0.42, status: .used), CoverageSpan(start: total * 0.42, end: total * 0.47, status: .noSpeech),
             CoverageSpan(start: total * 0.47, end: total * 0.71, status: .used), CoverageSpan(start: total * 0.71, end: total * 0.75, status: .unclear), CoverageSpan(start: total * 0.75, end: total * 0.95, status: .used), CoverageSpan(start: total * 0.95, end: total, status: .smallTalk),
         ])
+        insights.outline = Outline(parts: [
+            .init(start: 0, title: "Hello, and who is here", gist: "", isChat: true),
+            .init(start: total * 0.05, title: "The release", gist: "Two payment cases still fail, so it ships on Monday."),
+            .init(start: total * 0.47, title: "Hosting budget", gist: "Nothing new is spent until finance confirms the numbers."),
+            .init(start: total * 0.75, title: "The slow login page", gist: "Left open until the next meeting."),
+        ])
+        var book = NoteBook()
+        book.add("ask about budget", at: total * 0.5)
+        book.add("login??", at: total * 0.8)
+        insights.notes = [FilledNote(noteID: book.notes[0].id, text: "Thirty of the forty thousand rupees are spent. Rishi talks to finance on Wednesday.", evidence: proof(6))]
         let second = session("Vendor contract", now.addingTimeInterval(-3 * day), 31 * 60, [
             ("speaker-1", "The first company is asking for two lakhs, the second one for one lakh twenty.", .sure), ("you", "I will send Rishi the signed contract by Monday.", .sure)], people)
         let s = second.transcript[1]
@@ -55,6 +70,7 @@ public enum Invented {
         let third = session("Weekly sync", now.addingTimeInterval(-9 * day), 24 * 60, [("speaker-2", "The newsletter goes out on Friday as usual.", .sure)], people)
         for one in [first, second, third] { try store.save(one) }
         for one in [insights, older] { try InsightStore(store: store).save(one) }
+        try book.save(to: store.directory(for: first.id))
         return [first.id, second.id, third.id]
     }
 

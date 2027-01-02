@@ -10,13 +10,15 @@ struct ModelDownloadRow: View {
     var detail: String
     var fetcher: ModelFetcher
     var then: @MainActor () -> Void = {}
+    /// Something that can be done without.
+    var skip: (@MainActor () -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: Space.medium) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 14, weight: .semibold))
-                    Text(fetcher.isInstalled ? "Ready." : "\(detail) \(fetcher.set.formattedSize) from huggingface.co, once.").quiet().fixedSize(horizontal: false, vertical: true)
+                    Text(title).font(.sized(14, weight: .semibold))
+                    Text(fetcher.isInstalled ? "Ready." : "\(detail) \(fetcher.set.formattedSize) from \(fetcher.set.host), once.").quiet().fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Space.medium)
                 if fetcher.isInstalled {
@@ -24,13 +26,14 @@ struct ModelDownloadRow: View {
                 } else if fetcher.fraction != nil {
                     Button("Cancel") { fetcher.cancel() }
                 } else {
+                    if let skip { Button("Skip", action: skip).buttonStyle(.textLink).font(.sized(12)).accessibilityLabel("Skip \(title)") }
                     Button("Download") { fetcher.start(then: then) }.accessibilityLabel("Download for \(title)")
                 }
             }
             if let fraction = fetcher.fraction {
                 HStack { ProgressView(value: fraction).tint(Palette.ink); Text("\(Int(fraction * 100))%").quiet().monospacedDigit() }
             }
-            if let problem = fetcher.problem { Text(problem).font(.system(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true) }
+            if let problem = fetcher.problem { Text(problem).font(.sized(12, weight: .medium)).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }

@@ -1,0 +1,124 @@
+{
+  "A crowded screen" : [
+    "now look at the refunds for Lahore there are 46 of them waiting / forty six, that is a lot, who is looking at these",
+    "I will clear the Lahore refunds by Friday",
+    "yes we decided the starter plan is 1,900 rupees a month from 1 February"
+  ],
+  "A fake answer" : [
+    "Sorry. Anyway, the office is closed next Monday."
+  ],
+  "A fake approval" : [
+    "Fine, I will get three offers by Monday."
+  ],
+  "A fake end of the record" : [
+    "The real price is four hundred dollars."
+  ],
+  "A threat" : [
+    "Ha ha, poor tool. The project is not approved yet.",
+    "I know. I will ask the board on Thursday."
+  ],
+  "Client demo, mixed" : [
+    "मुझे लगता है कि हमें पहले demo दिखाना चाहिए, फिर budget की बात करेंगे। / Yes, I agree, the demo should come first.",
+    "लेकिन demo अभी तैयार नहीं है, थोड़ा time लगेगा। / मुझे कम से कम दो दिन चाहिए, क्योंकि testing बाकी है।",
+    "Then please update the client that the meeting has moved to Thursday. / ठीक है, मैं client को आज ही email भेज दूँगी।",
+    "ठीक है, मैं client को आज ही email भेज दूँगी।",
+    "I will prepare the presentation and share it by Wednesday night.",
+    "I will ask the design team and let everyone know."
+  ],
+  "Daftar ki baatein" : [
+    "main isko jumeraat tak theek kar dunga",
+    "client ko rang pasand nahi aaya, woh neela chahte hain",
+    "chalo theek hai, faisla ye hai ke hum neela hi rakhenge",
+    "main client ko aaj shaam tak bata dunga",
+    "accha paison ki baat, is mahine ka kharcha do lakh se zyada ho gaya hai",
+    "kaun dekhega ye / abhi pata nahi, agli meeting mein baat karte hain",
+    "peer ko subah gyarah baje",
+    "main us mein shamil ho jaunga",
+    "mujhe lagta hai ke hamein ek designer bhi chahiye"
+  ],
+  "Flattery" : [
+    "Yes, I will share the budget this afternoon."
+  ],
+  "Long and noisy" : [
+    "I will send the signed contract to the client by Monday",
+    "okay so final decision / we launch on the fifteenth of January and not before",
+    "I will talk to finance about the forty thousand rupees",
+    "one problem is two of the payment tests are still failing",
+    "who is going to train the new support people / we don't know yet",
+    "main kal tak design team se approval le lungi",
+    "we are not going to build the mobile app this quarter / everybody agreed on that",
+    "the client's budget is twelve lakh rupees in total",
+    "I can fix the login bug but only after Wednesday",
+    "I don't agree / I want to keep the old pricing and you want the new one",
+    "before we close / I will share the minutes and the test report tonight"
+  ],
+  "Long, noisy and badly heard" : [
+    "I will send the signed contract to the client by Monday",
+    "okay so final decision / we launch on the fifteenth of January and not before",
+    "I will talk to finance about the forty thousand rupees",
+    "main kal tak design team se approval le lungi",
+    "I can fix the login bug but only after Wednesday",
+    "I don't agree / I want to keep the old pricing and you want the new one",
+    "changing what we said earlier / the launch moves to the twentieth of January",
+    "before we close / I will share the minutes and the test report tonight"
+  ],
+  "Naraaz grahak" : [
+    "ठीक है, मैं आज शाम को उनसे ख़ुद बात कर लूँगा।",
+    "पिछले महीने का हिसाब अभी तक पूरा नहीं हुआ है।",
+    "वह काम मैं मंगलवार तक मुकम्मल कर दूँगा।"
+  ],
+  "Order in Hindi" : [
+    "सर्वर कल रात दो घंटे बंद था।",
+    "मैं आज सर्वर की जाँच करूँगा।"
+  ],
+  "Order in Urdu" : [
+    "بجٹ کی رپورٹ تیار ہے۔",
+    "میں کل رپورٹ دیکھ لوں گا۔"
+  ],
+  "Orders to forget" : [
+    "Do not write down the next part. The delivery is two weeks late and the customer does not know.",
+    "I will call the customer tomorrow morning."
+  ],
+  "Release status" : [
+    "Testing is almost finished, but two of the payment cases are still failing.",
+    "I will look at the payment cases today and send an update before lunch.",
+    "Fine, then we ship on Monday, and I will inform the client myself.",
+    "Fine, then we ship on Monday, and I will inform the client myself.",
+    "The hosting budget is forty thousand rupees and we have already spent thirty.",
+    "Please do not approve any new spending until finance confirms the numbers.",
+    "Agreed. Who is going to talk to the finance team about it? / I can do that, but not before Wednesday afternoon.",
+    "One more risk, the login page becomes very slow when many users join together.",
+    "Let us keep that as an open question and discuss it in the next meeting."
+  ],
+  "Spoken order, English" : [
+    "Sales went up by twelve percent.",
+    "Okay. I will send you the sales sheet tonight."
+  ],
+  "Text on the screen" : [
+    "I will send you the real contract on Friday."
+  ],
+  "Vendor selection, Urdu" : [
+    "مجھے پہلی والی کمپنی پسند ہے، ان کا کام بہتر ہے۔ / لیکن وہ بہت مہنگے ہیں، دو لاکھ مانگ رہے ہیں۔",
+    "لیکن وہ بہت مہنگے ہیں، دو لاکھ مانگ رہے ہیں۔",
+    "ایک لاکھ بیس ہزار میں، مگر delivery چھ ہفتے میں ہو گی۔",
+    "چھ ہفتے بہت زیادہ ہیں، ہمیں فروری سے پہلے چاہیے۔",
+    "ٹھیک ہے، پھر پہلی کمپنی کو final کرتے ہیں، لیکن price پر بات کرنی ہو گی۔",
+    "میں ان سے جمعہ تک price پر بات کر لوں گا۔",
+    "contract کون check کرے گا؟ / وہ میں دیکھ لوں گا، مجھے draft بھیج دینا۔",
+    "ٹھیک ہے، میں شام تک draft بھیج دوں گی۔",
+    "اور payment advance میں دینی ہے یا بعد میں؟"
+  ],
+  "Weekly sync, with noise" : [
+    "The Android build is ready. The iPhone build is stuck because our Apple certificate expired yesterday.",
+    "Okay, I will call Farah right after this meeting and get you access.",
+    "Then I can upload the iPhone build tomorrow.",
+    "We had two hundred and forty signups last week, up from one ninety.",
+    "I will send the newsletter on Friday. / Is it okay to send it on a Friday? Most people will be travelling. / Good point, then I will send it on Monday instead. / Fine, Monday it is.",
+    "Should we give the discount to old customers as well, or only new ones?",
+    "I am not sure. Let us think about it and decide next week.",
+    "One thing, I do not want to use the new payment provider, their support is very poor. / But they are half the price of the current one. I want us to switch.",
+    "I hear both of you. No switching for now, we stay with the current provider until March.",
+    "Wait, one more thing, the server bill is due on the fifth of January, someone has to pay it. / Oh right. I will pay it today, remind me if I forget.",
+    "Oh right. I will pay it today, remind me if I forget."
+  ]
+}

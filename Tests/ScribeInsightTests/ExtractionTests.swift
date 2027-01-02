@@ -19,7 +19,8 @@ struct ExtractionTests {
     func extract(_ items: [String], from meeting: MeetingText = meeting) async throws -> (kept: [Insight], refused: Int) {
         let reply = Sample.items(items)
         let analyst = MeetingAnalyst(model: Scripted { _, _ in reply })
-        return try await analyst.extract(ChapterSplitter.split(lines: meeting.lines)[0], of: meeting)
+        let found = try await analyst.extract(ChapterSplitter.split(lines: meeting.lines)[0], of: meeting)
+        return (found.kept, found.refused.count)
     }
 
     @Test("A promise with its proof is kept, with an owner and a real date")
@@ -47,6 +48,18 @@ struct ExtractionTests {
         #expect(try await extract([Sample.item("commitment", "x plan", quote, owner: "Ravi")], from: meeting).kept.first?.ownerID == nil)
         #expect(try await extract([Sample.item("commitment", "x plan", quote, owner: "sana")], from: meeting).kept.first?.ownerID == "speaker-2")
         #expect(try await extract([Sample.item("commitment", "x plan", quote, owner: "unassigned")], from: meeting).kept.first?.ownerID == nil)
+    }
+
+    @Test("In a promise kal is tomorrow, next week is a week, and a word that is no time is none")
+    func whenReally() async throws {
+        func due(_ said: String, _ phrase: String) async throws -> Insight? { try await extract([Sample.item("commitment", "Send the plan", said, owner: "You", due: phrase)], from: Sample.meeting([("you", said)])).kept.first }
+        let kal = try await due("main client ko kal tak plan bhej dunga", "kal tak")
+        #expect(kal?.duePhrase == "kal tak" && kal?.dueDate.map { Calendar.current.component(.day, from: $0) } == 31)
+        let client = try await due("main client ko plan bhej dunga", "client ko")
+        #expect(client?.duePhrase == nil && client?.dueDate == nil)
+        let week = try await due("I will send the plan next week", "next week")
+        #expect(week?.duePhrase == "next week" && week?.dueDate == nil)
+        #expect(MeetingPageModel.when(nil, phrase: "next week", saidOn: Date(timeIntervalSince1970: 1_798_621_200)).hasPrefix("In the week of"))
     }
 
     @Test("A date nobody mentioned is not a date")
@@ -142,7 +155,7 @@ struct ExtractionTests {
 
     @Test("Something shown on screen is marked as shown, and nobody said it")
     func screens() async throws {
-        let found = try await extract([Sample.item("keyFact", "The budget is 40 thousand rupees", "Budget: 40 thousand rupees", owner: "You")])
+        let found = try await extract([Sample.item("keyFact", "The budget is 40 thousand rupees", "Budget: 40 thousand rupees", owner: "You")], from: Sample.meeting([("you", "so our budget is 40 thousand"), ("screen", "Budget: 40 thousand rupees")]))
         #expect(found.kept.first?.evidence.first?.origin == .screen)
         #expect(found.kept.first?.ownerID == nil)
     }

@@ -22,10 +22,13 @@ public struct Answer: Sendable, Equatable {
 /// Answers questions from what was said, and from nothing else.
 public struct AskEngine: Sendable {
     let model: any ThinkingModel
+    /// Finds places by what they mean. `nil` on a Mac without the model for it, and then the
+    /// words alone have to do.
+    var meaning: MeaningIndex?
     /// Places looked at. More would not fit in one reading.
     private static let most = 24
 
-    public init(model: any ThinkingModel) { self.model = model }
+    public init(model: any ThinkingModel, meaning: MeaningIndex? = nil) { self.model = model; self.meaning = meaning }
 
     struct Passage {
         var sessionID: UUID
@@ -35,16 +38,52 @@ public struct AskEngine: Sendable {
         var score: Double
     }
 
-    /// - Parameter only: one meeting to look in, or `nil` for all of them.
-    public func ask(_ question: String, index: TranscriptIndex, insights: [MeetingInsights], only: UUID? = nil) async throws -> Answer {
-        var words = Self.words(of: question)
+    /// Who was in which meeting, and who said which line, where that is known.
+    public struct Voices: Sendable {
+        public var names: [UUID: [String]] = [:]
+        public var lines: [UUID: [TimeInterval: String]] = [:]
+        public init() {}
+        public init(_ sessions: [Session]) {
+            for session in sessions {
+                let named = Dictionary((session.people ?? []).compactMap { person in person.name.map { (person.id, $0) } }, uniquingKeysWith: { a, _ in a })
+                let all = Array(Set(named.values).union(session.invited ?? [])).sorted()
+                if !all.isEmpty { names[session.id] = all }
+                if !named.isEmpty { lines[session.id] = Dictionary(session.transcript.compactMap { line in line.speakerID.flatMap { named[$0] }.map { (line.startMediaTime, $0) } }, uniquingKeysWith: { a, _ in a }) }
+            }
+        }
+        public var everybody: [String] { Array(Set(names.values.joined())).sorted() }
+    }
+
+    /// - Parameters:
+    ///   - only: one meeting to look in, or `nil` for all of them.
+    ///   - earlier: the questions before this one, oldest first.
+    public func ask(_ question: String, index: TranscriptIndex, insights: [MeetingInsights], only: UUID? = nil, earlier: [String] = [], voices: Voices = Voices(), now: Date = Date()) async throws -> Answer {
+        var question = question
+        if !earlier.isEmpty, AskScope.leansOnEarlier(question) {
+            struct Whole: Decodable { var question: String }
+            let before = earlier.suffix(3).enumerated().map { "\($0 + 1). \(Prompts.plain($1))" }.joined(separator: "\n")
+            if let whole = try? await model.ask(Whole.self, system: Prompts.followUp, user: "Earlier questions:\n\(before)\n\nNow: \(Prompts.plain(question))", schema: Prompts.followUpSchema, window: 4_096),
+               !whole.question.trimmingCharacters(in: .whitespaces).isEmpty { question = whole.question }
+            try Task.checkCancellation()
+        }
+        let scope = AskScope.read(question, people: voices.everybody, now: now)
+        let words = Self.words(of: scope.people.isEmpty && scope.dates == nil ? question : scope.rest.joined(separator: " "))
+        // Where places are found by what they mean, looking for other words first takes ten
+        // seconds and finds nothing more. It is done when nothing was found.
+        if let meaning, await meaning.count > 0 {
+            let answer = try await answer(question, words: words, index: index, insights: insights, only: only, scope: scope, voices: voices)
+            if !answer.notFound { return answer }
+            try Task.checkCancellation()
+        }
         // The question is usually in English and the meeting often was not.
         struct Words: Decodable { var words: [String] }
-        if let more = try? await model.ask(Words.self, system: Prompts.words, user: question, schema: Prompts.wordsSchema, window: 4_096) {
-            words += more.words.prefix(12).flatMap(Self.words)
-        }
+        let more = try? await model.ask(Words.self, system: Prompts.words, user: question, schema: Prompts.wordsSchema, window: 4_096)
         try Task.checkCancellation()
-        let passages = Self.passages(for: words, index: index, insights: insights, only: only)
+        return try await answer(question, words: words + (more?.words.prefix(12).flatMap(Self.words) ?? []), index: index, insights: insights, only: only, scope: scope, voices: voices)
+    }
+
+    private func answer(_ question: String, words: [String], index: TranscriptIndex, insights: [MeetingInsights], only: UUID?, scope: AskScope, voices: Voices) async throws -> Answer {
+        let passages = Self.passages(for: words, index: index, insights: insights, only: only, scope: scope, voices: voices, meant: await meant(question, index: index, only: only, scope: scope))
         guard !passages.isEmpty else { return Answer(lines: []) }
 
         let day = Date.FormatStyle(date: .complete, time: .omitted)
@@ -70,19 +109,47 @@ public struct AskEngine: Sendable {
 
     // MARK: Finding the places to look
 
+    /// The places that mean what was asked. Without an answer from the model there are none,
+    /// and the words are searched as before.
+    private func meant(_ question: String, index: TranscriptIndex, only: UUID?, scope: AskScope) async -> [MeaningIndex.Place] {
+        guard let meaning else { return [] }
+        let meetings = only.map { [$0] } ?? scope.dates.map { dates in Set(index.entries.values.filter { dates.contains($0.createdAt) }.map(\.sessionID)) }
+        return (try? await meaning.search(question, in: meetings, limit: 30)) ?? []
+    }
+
+    /// The passages that would be looked at for a question, best first. For measuring.
+    public func places(for question: String, index: TranscriptIndex, insights: [MeetingInsights], now: Date = Date(), asksForWords: Bool = true) async -> [String] {
+        let scope = AskScope.read(question, people: [], now: now)
+        struct Words: Decodable { var words: [String] }
+        var words = Self.words(of: question)
+        if asksForWords, let more = try? await model.ask(Words.self, system: Prompts.words, user: question, schema: Prompts.wordsSchema, window: 4_096) { words += more.words.prefix(12).flatMap(Self.words) }
+        return Self.passages(for: words, index: index, insights: insights, only: nil, scope: scope, meant: await meant(question, index: index, only: nil, scope: scope)).map { $0.lines.map(\.text).joined(separator: "\n") }
+    }
+
     static func words(of text: String) -> [String] {
         var seen: Set<String> = []
         return EvidenceMatcher.plainWords(text).filter { $0.count > 1 && !filler.contains($0) && seen.insert($0).inserted }
     }
 
-    static func passages(for words: [String], index: TranscriptIndex, insights: [MeetingInsights], only: UUID?) -> [Passage] {
-        guard !words.isEmpty else { return [] }
+    static func passages(for words: [String], index: TranscriptIndex, insights: [MeetingInsights], only: UUID?, scope: AskScope = AskScope(), voices: Voices = Voices(), meant: [MeaningIndex.Place] = []) -> [Passage] {
+        // "What did I promise last week?" has no other word in it to look for.
+        guard !words.isEmpty || scope.dates != nil || !scope.people.isEmpty || !meant.isEmpty else { return [] }
         let folded = words.map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
         let sounds = words.map { word -> String? in
             let sound = SoundSkeleton.wordKey(word)
             return sound.count >= 3 ? sound : nil
         }
-        let entries = index.entries.values.filter { only == nil || $0.sessionID == only }
+        func isMeant(_ entry: TranscriptIndex.Entry) -> Bool {
+            (only == nil || entry.sessionID == only) && scope.dates.map { $0.contains(entry.createdAt) } ?? true
+        }
+        // Somebody who was there, or who was talked about.
+        func isBy(_ id: UUID, _ line: TranscriptIndex.Line) -> Bool {
+            guard !scope.people.isEmpty else { return false }
+            if let name = voices.lines[id]?[line.mediaTime], scope.people.contains(name) { return true }
+            let said = Set(EvidenceMatcher.plainWords(line.text))
+            return scope.people.contains { !Set(EvidenceMatcher.plainWords($0).filter { $0.count > 2 }).isDisjoint(with: said) }
+        }
+        let entries = index.entries.values.filter(isMeant)
 
         // How many lines each word is in. A word that is everywhere says little.
         var matches: [(entry: UUID, line: Int, words: [Int])] = [], counts = [Int](repeating: 0, count: words.count)
@@ -99,20 +166,41 @@ public struct AskEngine: Sendable {
         func weight(_ word: Int) -> Double { log(1 + total / Double(max(1, counts[word]))) }
         var scores: [UUID: [Int: Double]] = [:]
         for match in matches { scores[match.entry, default: [:]][match.line] = match.words.reduce(0) { $0 + weight($1) } }
+        if !scope.people.isEmpty {
+            for entry in entries {
+                for (offset, line) in entry.lines.enumerated() where isBy(entry.sessionID, line) {
+                    // By the right person and about the right thing is worth far more than either.
+                    let now = scores[entry.sessionID]?[offset] ?? 0
+                    if now > 0 { scores[entry.sessionID]![offset] = now * 2.5 } else if words.isEmpty { scores[entry.sessionID, default: [:]][offset] = 1 }
+                }
+            }
+        }
 
         // Findings are in English whatever was spoken, so they lead to lines that the
         // words of the question never would.
         for meeting in insights where only == nil || meeting.sessionID == only {
-            guard let entry = index.entries[meeting.sessionID] else { continue }
-            for insight in meeting.insights where !insight.isDismissed {
+            guard let entry = index.entries[meeting.sessionID], isMeant(entry) else { continue }
+            for insight in meeting.insights where !insight.isDismissed && insight.verdict != .misheard {
                 let text = Set(EvidenceMatcher.plainWords(insight.text + " " + (insight.duePhrase ?? "")))
-                let shared = folded.filter(text.contains).count
+                // With no word to look for, what mattered in that time is the answer.
+                let shared = words.isEmpty ? (insight.isProminent ? 1 : 0) : folded.filter(text.contains).count
                 guard shared > 0 else { continue }
                 for evidence in insight.evidence {
                     guard let line = entry.lines.lastIndex(where: { $0.mediaTime <= evidence.start + 0.01 }) else { continue }
                     scores[meeting.sessionID, default: [:]][line, default: 0] += Double(shared) * 4
                 }
             }
+        }
+
+        // What means the same counts as much as the best of the words, and less the further down
+        // it is. Where both agree, they add up. A place found only by its sound has other words
+        // written in it, which would prove nothing.
+        let best = scores.values.flatMap(\.values).max() ?? 1
+        for (rank, place) in meant.filter({ !$0.isBySound }).prefix(20).enumerated() {
+            guard let entry = index.entries[place.sessionID], isMeant(entry) else { continue }
+            let here = entry.lines.indices.filter { entry.lines[$0].kind == .speech && entry.lines[$0].mediaTime >= place.start - 0.05 && entry.lines[$0].mediaTime < max(place.end, place.start + 0.1) }
+            guard let line = here.max(by: { (scores[place.sessionID]?[$0] ?? 0, entry.lines[$0].text.count) < (scores[place.sessionID]?[$1] ?? 0, entry.lines[$1].text.count) }) else { continue }
+            scores[place.sessionID, default: [:]][line, default: 0] += best * (1 - Double(rank) / 20)
         }
 
         var passages: [Passage] = []

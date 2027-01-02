@@ -36,6 +36,8 @@ public enum EvidenceMatcher {
 
     private static let shortest = 3
     private static let mostLines = 3
+    /// For a quote that runs over several lines. One line is one place, however long the
+    /// recogniser made it.
     private static let longest: TimeInterval = 30
     /// Words that may be skipped, for the "um" the model leaves out.
     private static let skippable = 2
@@ -65,7 +67,7 @@ public enum EvidenceMatcher {
             let (start, at) = includingNot(first, last, in: said, lines)
             let used = Array(lines[said[start].line...said[at].line])
             guard used.count <= mostLines, used.allSatisfy({ $0.origin == used[0].origin }),
-                  used[used.count - 1].end - used[0].start <= longest else { continue }
+                  used.count == 1 || used[used.count - 1].end - used[0].start <= longest else { continue }
             return Evidence(lineIDs: used.map(\.id), quote: original(said[start...at], lines: lines),
                             start: used[0].start, end: used[used.count - 1].end, origin: used[0].origin)
         }

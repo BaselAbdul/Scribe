@@ -29,9 +29,33 @@ struct OllamaClientTests {
         #expect(String(decoding: data, as: UTF8.self) == "{\"items\":[]}")
         #expect(seen.url?.absoluteString == "http://127.0.0.1:11434/api/chat")
         let options = try #require(seen.body["options"] as? [String: Any])
-        #expect(options["num_ctx"] as? Int == 8_192 && options["temperature"] as? Double == 0)
+        #expect(options["num_ctx"] as? Int == 8_192 && options["temperature"] as? Double == 0 && options["num_predict"] as? Int == OllamaClient.answer)
         #expect(seen.body["stream"] as? Bool == false && seen.body["think"] as? Bool == false)
         #expect((seen.body["format"] as? [String: Any])?["type"] as? String == "object")
+    }
+
+    @Test("It has Ollama download the model, and says how far it is")
+    func pulls() async throws {
+        let seen = Counter(), client = Self.client { request, _ in
+            #expect(request.url?.absoluteString == "http://127.0.0.1:11434/api/pull")
+            return (200, """
+                {"status":"pulling manifest"}
+                {"status":"pulling a","digest":"sha256:a","total":300,"completed":150}
+                {"status":"pulling a","digest":"sha256:a","total":300,"completed":300}
+                {"status":"pulling b","digest":"sha256:b","total":100,"completed":100}
+                {"status":"success"}
+                """)
+        }
+        try await client.pull { seen.add(String($0)) }
+        #expect(seen["0.5"] == 1 && seen["1.0"] >= 2)
+    }
+
+    @Test("A download that broke off is not taken for a model")
+    func pullFails() async {
+        let broken = Self.client { _, _ in (200, #"{"status":"pulling a","digest":"sha256:a","total":300,"completed":150}"#) }
+        await #expect(throws: MindError.badReply) { try await broken.pull { _ in } }
+        let refused = Self.client { _, _ in (200, #"{"error":"no space left on device"}"#) }
+        await #expect(throws: MindError.badReply) { try await refused.pull { _ in } }
     }
 
     /// Ollama drops the start of a prompt that does not fit, and says nothing.
@@ -77,6 +101,23 @@ struct OllamaClientTests {
             return (200, "{}")
         }.unload()
         #expect(body["keep_alive"] as? Int == 0 && body["model"] as? String == "gemma4:12b")
+    }
+
+    /// Ollama keeps every part it has read, and never forgets one. In a quarter of an hour
+    /// 8 GB became 21, and the whole Mac was slow.
+    @Test("A model that has grown too large is started afresh, and one that has not is left alone", arguments: [(21, 1), (9, 0)])
+    func grown(gigabytes: Int, expected: Int) async throws {
+        nonisolated(unsafe) var unloads = 0, chats = 0, chatsAtUnload = 0
+        let client = Self.client { request, data in
+            switch request.url?.path() {
+            case "/api/ps": return (200, #"{"models":[{"name":"gemma4:12b","size":\#(gigabytes)000000000},{"name":"other","size":90000000000}]}"#)
+            case "/api/tags": return (200, #"{"models":[{"name":"gemma4:12b","size":7710000000}]}"#)
+            case "/api/generate": unloads += 1; chatsAtUnload = chats; return (200, "{}")
+            default: chats += 1; return (200, Self.reply("{}"))
+            }
+        }
+        for _ in 0..<OllamaClient.looksEvery + 1 { _ = try await client.reply(system: "s", user: "u", schema: "{}", window: 4_096) }
+        #expect(unloads == expected && chats == OllamaClient.looksEvery + 1 && (expected == 0 || chatsAtUnload == OllamaClient.looksEvery))
     }
 
     @Test("Nothing can point it anywhere else")

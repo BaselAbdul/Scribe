@@ -19,11 +19,19 @@ struct MeetingOfferBanner: View {
 
     var body: some View {
         if let offer = engine.meetingOffer {
-            Banner(symbol: "video.badge.waveform", text: "Record this meeting?", detail: "\(offer.appName) has just opened the microphone.") {
-                Button("Never for This App") { engine.declineMeetingOfferAndSilenceApp() }
-                    .help("Stops asking about \(offer.appName) until Scribe is opened again. The list of apps is in Settings.")
-                Button("Not Now") { engine.declineMeetingOffer() }
-                Button("Record") { engine.acceptMeetingOffer() }.buttonStyle(.ink).keyboardShortcut(.defaultAction)
+            let what = offer.title.map { "“\($0)”" } ?? "this meeting"
+            if let seconds = offer.startsIn {
+                Banner(symbol: "record.circle", text: "Recording \(what) in \(seconds) \(seconds == 1 ? "second" : "seconds")", detail: "\(offer.appName) has opened the microphone, and you asked Scribe to record it by itself.") {
+                    Button("Not This One") { engine.declineMeetingOffer() }.keyboardShortcut(.cancelAction)
+                    Button("Record Now") { engine.acceptMeetingOffer() }.buttonStyle(.ink).keyboardShortcut(.defaultAction)
+                }
+            } else {
+                Banner(symbol: "video.badge.waveform", text: "Record \(what)?", detail: "\(offer.appName) has just opened the microphone.") {
+                    Button("Never for This App") { engine.declineMeetingOfferAndSilenceApp() }
+                        .help("Stops asking about \(offer.appName) until Scribe is opened again. The list of apps is in Settings.")
+                    Button("Not Now") { engine.declineMeetingOffer() }
+                    Button("Record") { engine.acceptMeetingOffer() }.buttonStyle(.ink).keyboardShortcut(.defaultAction)
+                }
             }
         }
     }

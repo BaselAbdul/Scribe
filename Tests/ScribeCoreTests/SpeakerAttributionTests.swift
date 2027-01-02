@@ -341,7 +341,7 @@ struct SpeakerAttributionTests {
 
         // "Unattributed" on every line would be a column of noise; the briefing
         // carries the caveat instead.
-        #expect(text.contains("*(EN · Mixed)*"))
+        #expect(text.contains("*(EN · Both sides)*"))
         #expect(!text.contains("Unattributed"))
     }
 }

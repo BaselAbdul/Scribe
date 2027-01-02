@@ -81,6 +81,18 @@ struct WitnessTests {
         #expect(WitnessChooser.choose([], preference: ["whisper"]) == nil)
     }
 
+    /// The new ear is as sure of what it makes up in silence as of what was said. So it
+    /// gives no opinion of itself, and only somebody else can make a line sure.
+    @Test("A listener that cannot judge itself is judged by the others")
+    func withoutOpinion() throws {
+        let alone = try #require(WitnessChooser.choose([w("tara", Self.hindi, nil, .hindi)], preference: ["tara", "whisper", "indic"]))
+        #expect(alone.certainty == .unclear && !alone.isBacked)
+        let backed = try #require(WitnessChooser.choose([w("tara", Self.hindi, nil, .hindi), w("indic", Self.urdu, 0.9)], preference: ["tara", "whisper", "indic"]))
+        #expect(backed.witness.engine == "tara" && backed.certainty == .sure && backed.isBacked)
+        let disputed = try #require(WitnessChooser.choose([w("tara", "we dropped the green plane", nil, .english), w("whisper", Self.urdu, 0.9), w("indic", Self.hindi, 0.9, .hindi)], preference: ["tara", "whisper", "indic"]))
+        #expect(disputed.witness.engine == "whisper", "Two against one")
+    }
+
     @Test("An engine nobody ranked is used last, not lost")
     func unrankedEngineIsKept() {
         let chosen = WitnessChooser.choose([w("new", Self.urdu, 0.9), w("whisper", "ship it", 0.9, .english)],

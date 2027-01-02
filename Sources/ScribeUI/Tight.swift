@@ -16,7 +16,8 @@ public struct RoomyLabelStyle: LabelStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
-        if isTight { Label(configuration).labelStyle(.iconOnly) } else { Label(configuration).labelStyle(.titleAndIcon) }
+        // Symbols differ in height, and the buttons around them would too.
+        if isTight { configuration.icon.frame(width: 16, height: 16) } else { Label(configuration).labelStyle(.titleAndIcon) }
     }
 }
 

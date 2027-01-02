@@ -45,6 +45,8 @@ public struct ChosenReading: Sendable, Equatable {
     public var witness: Witness
     public var certainty: Certainty
     public var alternatives: [Witness]
+    /// Somebody else heard the same.
+    public var isBacked = false
 }
 
 /// Picks between readings of the same audio.
@@ -84,7 +86,8 @@ public enum WitnessChooser {
         let order = heard.indices.sorted { rank($0) < rank($1) }
         guard let best = order.first else { return nil }
 
-        let confidence = heard[best].confidence ?? 0
+        // One that gives no opinion of itself is as good as its backing.
+        let confidence = heard[best].confidence ?? (backed[best] ? 1 : 0)
         let sound = SoundSkeleton.make(heard[best].text)
         let closely = heard.contains {
             $0.engine != heard[best].engine
@@ -95,6 +98,6 @@ public enum WitnessChooser {
         case false: confidence >= loneConfidence ? .likely : .unclear
         }
         return ChosenReading(witness: heard[best], certainty: certainty,
-                             alternatives: order.dropFirst().map { heard[$0] })
+                             alternatives: order.dropFirst().map { heard[$0] }, isBacked: backed[best])
     }
 }

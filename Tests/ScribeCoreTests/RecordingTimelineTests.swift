@@ -70,7 +70,7 @@ struct RecordingTimelineTests {
     @MainActor
     @Test func urduIsTheDefaultScriptPreference() {
         #expect(SettingsSnapshot().bitRatePerSource == 64_000)
-        let settings = Settings(defaults: UserDefaults(suiteName: "scribe.tests.\(UUID())")!)
+        let settings = Settings(defaults: UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe.tests.\(UUID())")!)
         #expect(settings.scriptPreference == .urduNastaliq)
         // Against `SettingsDefaults` rather than against literals, because
         // three of these differ by platform and the literals were the macOS

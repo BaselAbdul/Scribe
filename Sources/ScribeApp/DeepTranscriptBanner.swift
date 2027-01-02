@@ -13,6 +13,8 @@ struct DeepTranscriptBanner: View {
     @Environment(RecordingEngine.self) private var engine
     /// Dismissed by hand, until something else happens.
     @State private var dismissed: DeepTranscriptRunner.Status?
+    /// Said once: that this happens by itself now, and where to stop it.
+    @AppStorage("knowsItImproves") private var knows = false
 
     var body: some View {
         if let runner = engine.deepTranscripts, runner.status != dismissed, let message = message(for: runner.status, waiting: runner.pending.count) {
@@ -24,7 +26,7 @@ struct DeepTranscriptBanner: View {
             case .failed:
                 Banner(symbol: "exclamationmark.triangle.fill", tint: Palette.ink, text: message.title, detail: message.detail) { Button("Dismiss") { dismissed = runner.status } }
             default:
-                Banner(symbol: "checkmark.circle.fill", tint: Palette.ink, text: message.title, detail: message.detail) { Button("Dismiss") { dismissed = runner.status } }
+                Banner(symbol: "checkmark.circle.fill", tint: Palette.ink, text: message.title, detail: message.detail) { Button("Dismiss") { knows = true; dismissed = runner.status } }
             }
         }
     }
@@ -45,7 +47,8 @@ struct DeepTranscriptBanner: View {
         case .waitingForAudio(let id):
             return ("Waiting for “\(title(of: id))”", "Its audio is being downloaded from iCloud." + queue)
         case .finished(let id):
-            return ("“\(title(of: id))” is ready", "The transcript it replaced is kept beside the recording." + queue)
+            return ("“\(title(of: id))” is ready", (knows ? "The transcript it replaced is kept beside the recording."
+                : "Scribe now listens to every meeting a second time, carefully, when it is over. To stop that, open Settings, Intelligence. The transcript it replaced is kept.") + queue)
         case .failed(let id, let reason):
             return ("“\(title(of: id))” was not changed", reason + queue)
         }

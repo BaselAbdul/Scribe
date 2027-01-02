@@ -107,13 +107,13 @@ struct ReminderForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.medium) {
-            Text("Add to Reminders").font(.system(size: 13, weight: .semibold))
+            Text("Add to Reminders").font(.sized(13, weight: .semibold))
             TextField("Reminder", text: $title, axis: .vertical).lineLimit(1...4).textFieldStyle(.roundedBorder)
             HStack {
                 DatePicker("On", selection: $due, displayedComponents: .date).datePickerStyle(.field).fixedSize()
-                if let question = action.question { Text(question).font(.system(size: 12)).foregroundStyle(Palette.attention) }
+                if let question = action.question { Text(question).font(.sized(12)).foregroundStyle(Palette.attention) }
             }
-            if let problem { Text(problem).font(.system(size: 12)).foregroundStyle(Palette.attention).fixedSize(horizontal: false, vertical: true) }
+            if let problem { Text(problem).font(.sized(12)).foregroundStyle(Palette.attention).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Button("Don’t Offer Again") { assistant.turnDown(action); dismiss() }
                 Spacer()
@@ -156,7 +156,7 @@ struct ActivityList: View {
                     if receipt.canUndo { Button("Undo") { message = assistant.undo(receipt) } }
                 }
             }
-            if let message { Text(message).font(.system(size: 12)).foregroundStyle(Palette.attention) }
+            if let message { Text(message).font(.sized(12)).foregroundStyle(Palette.attention) }
         } header: { Text("What Scribe has done for you") }
     }
 

@@ -758,7 +758,7 @@ struct ScreenTextIntegrationTests {
     @MainActor
     @Test("Screen text settings survive a relaunch, and default to off")
     func settingsPersist() {
-        let suite = "scribe.screentext.\(UUID().uuidString)"
+        let suite = "\(NSTemporaryDirectory())scribe.screentext.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
 
@@ -787,7 +787,7 @@ struct ScreenTextIntegrationTests {
     func degenerateIntervalIsRejected() {
         // Zero would mean a frame every instant, which is the video recorder this
         // feature exists not to be.
-        let suite = "scribe.screentext.\(UUID().uuidString)"
+        let suite = "\(NSTemporaryDirectory())scribe.screentext.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(0.0, forKey: "screenTextInterval")

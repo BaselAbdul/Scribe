@@ -26,8 +26,14 @@ struct TranscriptPane: View {
     /// Blank segments are silences the recogniser emitted rather than anything
     /// to read, and a row with no text in it looks like a bug.
     private var segments: [TranscriptSegment] {
-        transcription.displaySegments.filter {
-            !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // With Whisper writing, what is here first is a quick guess that it will replace.
+        let isGuessing = transcription.isWhisperAvailable && engine.settings.transcriptionEngine == .whisperOnly && (engine.state.isActive || engine.isFinalisingTranscript)
+        return transcription.displaySegments.compactMap { segment in
+            guard !segment.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            guard isGuessing, segment.isFinal, segment.engineIdentifier?.contains("whisper") != true else { return segment }
+            var guess = segment
+            guess.isFinal = false
+            return guess
         }
     }
 
@@ -36,32 +42,38 @@ struct TranscriptPane: View {
         engine.settings.screenTextEnabled ? engine.liveScreenText : []
     }
 
-    /// Speech and screen text in one list, in the order they happened.
-    ///
-    /// Interleaved rather than shown in a second panel, because the whole reason
-    /// to capture a slide is to have it next to what was being said while it was
-    /// up. A separate list would put the two things a scroll apart and leave the
-    /// reader to do the join by timestamp.
-    private var rows: [TimelineRow] {
-        ScreenText.timeline(segments: segments, screenText: screenText)
+    private enum Row: Identifiable {
+        case turn(LiveTurn), screen(ScreenTextEntry)
+        var id: UUID { switch self { case .turn(let turn): turn.id; case .screen(let entry): entry.id } }
     }
 
-    /// What this recording can say about who is speaking.
+    /// What was said and what was on the screen in one list, in the order they happened.
     ///
-    /// Recomputed as segments arrive rather than cached: a meeting can start
-    /// with only the far side talking and become a two-way split the moment
-    /// the user unmutes, and a header that settled on "Others only" at the
-    /// first utterance would then be wrong for the rest of the call.
-    private var attribution: SpeakerAttribution {
-        SpeakerAttribution(captureProfile: engine.currentSession?.captureProfile,
-                           trackSources: engine.currentSession?.tracks.map(\.source) ?? [],
-                           segments: segments)
+    /// In one list because the whole reason to keep a slide is to have it next to what was being
+    /// said while it was up.
+    private var rows: [Row] {
+        let segments = segments
+        let speakers = Dictionary(zip(segments.map(\.id), engine.liveSpeakers(of: segments)), uniquingKeysWith: { a, _ in a })
+        var rows: [Row] = [], said: [TranscriptSegment] = []
+        func speak() {
+            rows += LiveTurn.make(said, speakers: said.map { speakers[$0.id] ?? .unattributed }).map(Row.turn)
+            said = []
+        }
+        for one in ScreenText.timeline(segments: segments, screenText: screenText) {
+            switch one {
+            case .speech(let segment): said.append(segment)
+            case .screen(let entry): speak(); rows.append(.screen(entry))
+            }
+        }
+        speak()
+        return rows
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.large) {
             header
             content.frame(minHeight: 0, maxHeight: .infinity)
+            if engine.state.isActive { Notepad(folder: engine.currentSession.map { engine.store.directory(for: $0.id) }) { engine.mediaElapsed } }
         }
         .frame(maxWidth: 820)
         .padding(.horizontal, Space.huge).padding(.top, Space.huge).padding(.bottom, Space.wide)
@@ -73,7 +85,7 @@ struct TranscriptPane: View {
 
     private var markers: [Marker] { engine.currentMarkers }
 
-    /// Segments covered by a marker, so the transcript shows where they landed.
+    /// Lines covered by a marker, so the transcript shows where they landed.
     ///
     /// A marker is a point in time and a segment is a span, so the match is by
     /// containment with a little slack: the user presses the key just after the
@@ -96,18 +108,18 @@ struct TranscriptPane: View {
             Menu {
                 ForEach(markers) { marker in
                     Button(Markers.timecode(marker.mediaTime)
-                           + (marker.note.map { " — \($0)" } ?? "")) {
+                           + (marker.note.map { ", \($0)" } ?? "")) {
                         jumpTo(marker)
                     }
                 }
             } label: {
-                Label(markers.count == 1 ? "1 marker" : "\(markers.count) markers",
+                Label(markers.count == 1 ? "1 marked" : "\(markers.count) marked",
                       systemImage: "bookmark.fill")
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
             .foregroundStyle(Palette.ink)
-            .help("Moments you flagged during this recording. Choose one to jump to it.")
+            .help("Moments you marked. Choose one to go to it.")
         }
     }
 
@@ -115,9 +127,7 @@ struct TranscriptPane: View {
         // Jumping stops the view chasing the tail, or the scroll would be
         // undone by the next segment to arrive.
         isFollowingTail = false
-        markerJumpTarget = segments
-            .filter { $0.startMediaTime <= marker.mediaTime + 1.5 }
-            .max { $0.startMediaTime < $1.startMediaTime }?.id
+        markerJumpTarget = rows.last { if case .turn(let turn) = $0 { turn.start <= marker.mediaTime + 1.5 } else { false } }?.id
     }
 
     // MARK: Header
@@ -133,7 +143,12 @@ struct TranscriptPane: View {
                     .help("The language, the recognisers and how they are doing")
                     .popover(isPresented: $isShowingDetails, arrowEdge: .bottom) { details }
             }
-            Text(subtitle).font(.system(size: 13)).foregroundStyle(Palette.quiet)
+            HStack(spacing: Space.medium) {
+                Text(subtitle).font(.sized(13)).foregroundStyle(Palette.quiet)
+                if engine.state == .idle, !segments.isEmpty, let last = engine.sessions.max(by: { $0.createdAt < $1.createdAt }) {
+                    Button("Open This Meeting") { engine.revealSession(last.id) }.buttonStyle(.textLink).font(.sized(13, weight: .medium))
+                }
+            }
             if let progress = transcription.reprocessingProgress { reprocessing(progress) }
             messages
         }
@@ -150,7 +165,7 @@ struct TranscriptPane: View {
 
     private var subtitle: String {
         switch engine.state {
-        case .idle: segments.isEmpty ? "Everything stays on this Mac." : "You will find it in Meetings."
+        case .idle: segments.isEmpty ? "Everything stays on this Mac." : "It is in Meetings."
         case .recording: engine.settings.systemAudioEnabled ? "You and everyone on the call are being recorded." : "Your microphone is being recorded."
         case .paused: "Nothing is being recorded until you press Resume."
         case .stopping: "This takes a moment."
@@ -162,15 +177,23 @@ struct TranscriptPane: View {
         VStack(alignment: .leading, spacing: Space.medium) {
             languageOverride
             Divider()
-            stateIndicator
-            languageIndicator
-            speakerIndicator
-            whisperIndicator
-            metrics
+            detail("Now heard", transcription.state == .running ? transcription.committedLanguage.displayName : "Nothing")
+            detail("Lines so far", "\(segments.count)")
+            if transcription.metrics.pendingWhisperJobs > 0 { detail("Being written again", "\(transcription.metrics.pendingWhisperJobs)") }
+            detail("Urdu and Hindi", transcription.isWhisperAvailable ? "In their own letters" : needsModel ? "In Roman letters, until the speech model is here" : "In Roman letters, as chosen in Settings")
             Divider()
-            Button("Models…") { isShowingDetails = false; isShowingModels = true }.help("Download or remove the speech models")
+            Button("Speech Models…") { isShowingDetails = false; isShowingModels = true }.help("Download or remove the speech models")
         }
         .padding(Space.large).frame(width: 340, alignment: .leading)
+    }
+
+    private func detail(_ name: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(name).font(.sized(13))
+            Spacer(minLength: Space.medium)
+            Text(value).font(.sized(13)).foregroundStyle(Palette.quiet).multilineTextAlignment(.trailing).monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
     }
 
     /// Says the screen is being read, and what is being read.
@@ -194,131 +217,9 @@ struct TranscriptPane: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            .font(.caption)
+            .font(.sized(.caption))
             .foregroundStyle(Palette.quiet)
             .help(problem)
-        }
-    }
-
-    private var stateIndicator: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(transcription.state.tint)
-                .frame(width: 7, height: 7)
-            Text(transcription.state.label)
-                .font(.callout)
-                .foregroundStyle(Palette.quiet)
-        }
-        .accessibilityElement()
-        .accessibilityLabel("Transcription status: \(transcription.state.label)")
-    }
-
-    private var languageIndicator: some View {
-        let language = transcription.committedLanguage
-        return Label(language.displayName, systemImage: "character.bubble")
-            .font(.caption)
-            .foregroundStyle(language.tint)
-            .help(transcription.lastRoutingRationale
-                  ?? "The language new speech is currently being transcribed as.")
-    }
-
-    /// Says who the labels below belong to — or, far more often, that there
-    /// are none and why.
-    ///
-    /// Shown in every state rather than only when a split exists. A transcript
-    /// with no speaker labels and no explanation reads as a transcript that
-    /// simply does not do speaker labels; the whole point of this feature is
-    /// that "cannot" and "did not" are different, and only one of them is
-    /// something the user can fix.
-    private var speakerIndicator: some View {
-        let attribution = self.attribution
-        let symbol: String
-        let tint: Color
-        switch attribution.availability {
-        case .split:
-            symbol = "person.2.fill"
-            tint = .secondary
-        case .noTranscript:
-            symbol = "person.2"
-            tint = .secondary
-        case .oneSideOnly, .mixedOnly, .microphoneOnlyCapture:
-            symbol = "person.2.slash"
-            tint = Palette.ink
-        }
-        return Label(attribution.headline, systemImage: symbol)
-            .font(.caption)
-            .foregroundStyle(tint)
-            .help(attribution.explanation + hintForRecoveringTheSplit(attribution))
-    }
-
-    /// The one actionable sentence, and only where it is actually actionable.
-    ///
-    /// Live, the fix is the "Transcribe from" setting; on a finished recording
-    /// it is the separate-sides pass offered in the Recordings list. Saying
-    /// either of those on a microphone-only recording would be promising
-    /// something the hardware cannot deliver.
-    private func hintForRecoveringTheSplit(_ attribution: SpeakerAttribution) -> String {
-        switch attribution.availability {
-        case .mixedOnly, .oneSideOnly:
-            return "\n\nTo get both sides labelled, transcribe the recording again from "
-                + "the Recordings list with “Transcribe Both Sides Separately”."
-        case .split, .microphoneOnlyCapture, .noTranscript:
-            return ""
-        }
-    }
-
-    private var whisperIndicator: some View {
-        let pending = transcription.metrics.pendingWhisperJobs
-        return HStack(spacing: 12) {
-            if transcription.isWhisperAvailable {
-                Label("whisper ready", systemImage: "checkmark.seal")
-                    .foregroundStyle(Palette.quiet)
-                    .help("A model is on disk, so Urdu and Hindi come back in native script.")
-            } else if needsModel {
-                Label("no whisper model", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(Palette.attention)
-                    .help("Nothing is downloaded, so Urdu and Hindi will stay romanized.")
-            } else {
-                Label("whisper off", systemImage: "minus.circle")
-                    .foregroundStyle(Palette.quiet)
-                    .help("The engine setting is Apple only, so Urdu and Hindi stay romanized "
-                          + "by choice rather than for want of a model.")
-            }
-            if pending > 0 {
-                Label(pending == 1 ? "1 correction pending" : "\(pending) corrections pending",
-                      systemImage: "clock")
-                    .foregroundStyle(Palette.quiet)
-                    .help("Utterances whose native-script version whisper.cpp is still working on.")
-            }
-        }
-        .font(.caption)
-    }
-
-    /// A compact readout, not a panel: these numbers exist so the latency
-    /// claims can be checked, not to be watched during a meeting.
-    private var metrics: some View {
-        let measured = transcription.metrics
-        return HStack(spacing: 16) {
-            metric("Segments", "\(transcription.segments.count)")
-            metric("whisper mean",
-                   measured.whisperInferences > 0
-                   ? String(format: "%.1f s", measured.whisperMeanSeconds)
-                   : "—")
-            metric("Switches", "\(measured.switches.count)")
-            if measured.droppedAudioFrames > 0 {
-                metric("Dropped frames", "\(measured.droppedAudioFrames)")
-            }
-            Spacer(minLength: 0)
-        }
-        .font(.caption2)
-        .monospacedDigit()
-        .foregroundStyle(Palette.quiet)
-    }
-
-    private func metric(_ title: String, _ value: String) -> some View {
-        HStack(spacing: 4) {
-            Text(title)
-            Text(value).foregroundStyle(.primary)
         }
     }
 
@@ -347,18 +248,17 @@ struct TranscriptPane: View {
         .pickerStyle(.menu)
         .controlSize(.small)
         .fixedSize()
-        .help("Scribe detects the language itself. Pin one only if it is getting it "
-              + "wrong — Automatic is the normal setting.")
+        .help("Scribe notices the language by itself. Choose one only if it gets it wrong.")
     }
 
     private func reprocessing(_ progress: Double) -> some View {
         ProgressView(value: progress) {
-            Text("Re-transcribing a saved recording")
+            Text("Writing down a saved recording")
         } currentValueLabel: {
             Text(progress.formatted(.percent.precision(.fractionLength(0))))
                 .monospacedDigit()
         }
-        .font(.caption)
+        .font(.sized(.caption))
     }
 
     @ViewBuilder
@@ -378,7 +278,7 @@ struct TranscriptPane: View {
         } icon: {
             Image(systemName: symbol)
         }
-        .font(.caption)
+        .font(.sized(.caption))
         .foregroundStyle(tint)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -403,27 +303,12 @@ struct TranscriptPane: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(rows) { row in
                             switch row {
-                            case .screen(let entry):
-                                ScreenTextRow(entry: entry)
-                                    .id(entry.id)
-                            case .speech(let segment):
-                                TranscriptSegmentRow(segment: segment,
-                                                     speaker: attribution.speaker(for: segment)) { language in
-                                    Task { await transcription.overrideLanguage(language, for: segment.id) }
+                            case .screen(let entry): ScreenTextRow(entry: entry).id(entry.id)
+                            case .turn(let turn):
+                                LiveTurnRow(turn: turn, isMarked: turn.segments.contains { markedSegmentIDs.contains($0.id) }) { language in
+                                    Task { for segment in turn.segments { await transcription.overrideLanguage(language, for: segment.id) } }
                                 }
-                                .id(segment.id)
-                                .background(alignment: .leading) {
-                                    // A marked segment is tinted rather than
-                                    // badged: the badges already carry speaker and
-                                    // language, and a fourth would crowd them out.
-                                    if markedSegmentIDs.contains(segment.id) {
-                                        Rectangle()
-                                            .fill(Palette.ink.opacity(0.16))
-                                            .overlay(alignment: .leading) {
-                                                Rectangle().fill(Palette.ink).frame(width: 3)
-                                            }
-                                    }
-                                }
+                                .id(turn.id)
                             }
                         }
                         tailMarker(viewportBottom: viewport.frame(in: .global).maxY)
@@ -432,9 +317,10 @@ struct TranscriptPane: View {
                 }
                 .background(Palette.page, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .onAppear { proxy.scrollTo(Self.tailID, anchor: .bottom) }
                 .onChange(of: markerJumpTarget) { _, target in
                     guard let target else { return }
-                    withAnimation { proxy.scrollTo(target, anchor: .center) }
+                    gently { proxy.scrollTo(target, anchor: .center) }
                     markerJumpTarget = nil
                 }
                 .onPreferenceChange(TailDistanceKey.self) { distance in
@@ -442,18 +328,18 @@ struct TranscriptPane: View {
                 }
                 .onChange(of: tailKey) { _, _ in
                     guard isFollowingTail else { return }
-                    withAnimation(.easeOut(duration: 0.15)) {
+                    gently(.easeOut(duration: 0.15)) {
                         proxy.scrollTo(Self.tailID, anchor: .bottom)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if !isFollowingTail {
                         Button {
-                            withAnimation { proxy.scrollTo(Self.tailID, anchor: .bottom) }
+                            gently { proxy.scrollTo(Self.tailID, anchor: .bottom) }
                         } label: {
                             Label("Jump to Latest", systemImage: "arrow.down.to.line")
                         }
-                        .buttonStyle(.plain).font(.system(size: 13, weight: .medium))
+                        .buttonStyle(.plain).font(.sized(13, weight: .medium))
                         .padding(.horizontal, Space.medium).frame(height: 32)
                         .floatingGlass(isInteractive: true)
                         .padding(Space.large)
@@ -519,14 +405,14 @@ struct TranscriptPane: View {
             if engine.state.isActive {
                 HStack(spacing: Space.medium) {
                     LevelBars(level: max(engine.micLevel, engine.systemLevel), isLive: engine.state == .recording)
-                    Text(engine.state == .paused ? "The words will carry on when you do." : "The words appear here a few seconds after they are spoken.").font(.system(size: 14))
+                    Text(engine.state == .paused ? "The words will carry on when you do." : "The words appear here a few seconds after they are spoken.").font(.sized(14))
                 }
             } else {
                 Text("Press Record and everything that is said is written down here as it is spoken, in English, Urdu and Hindi.")
-                    .font(.system(size: 14)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(14)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: Space.medium) {
                     Button("Record", systemImage: "record.circle") { engine.start() }.buttonStyle(.ink).controlSize(.extraLarge).disabled(!engine.state.canStart)
-                    Menu("Options") { RecordingOptions(engine: engine) }.fixedSize().controlSize(.large)
+                    Menu { RecordingOptions(engine: engine) } label: { Text("Options") }.menuStyle(.button).help("Options for recording").accessibilityLabel("Options for recording").fixedSize().controlSize(.large)
                 }
             }
             warning
@@ -537,12 +423,12 @@ struct TranscriptPane: View {
 
     @ViewBuilder private var warning: some View {
         if !engine.settings.liveTranscriptionEnabled {
-            Text("Writing while recording is switched off, so this stays empty. The words are written when you ask for them in Meetings.").font(.system(size: 13)).foregroundStyle(Palette.attention)
+            Text("Writing while recording is switched off, so this stays empty. The words are written when you ask for them in Meetings.").font(.sized(13)).foregroundStyle(Palette.attention)
         } else if !transcription.isAppleEngineAvailable {
-            Text("Writing while recording needs macOS 26 or later. The sound is still recorded, and can be written down afterwards.").font(.system(size: 13)).foregroundStyle(Palette.attention)
+            Text("Writing while recording needs macOS 26 or later. The sound is still recorded, and can be written down afterwards.").font(.sized(13)).foregroundStyle(Palette.attention)
         } else if needsModel {
             HStack {
-                Text("Without the speech model, Urdu and Hindi are written in Roman letters.").font(.system(size: 13)).foregroundStyle(Palette.attention)
+                Text("Without the speech model, Urdu and Hindi are written in Roman letters.").font(.sized(13)).foregroundStyle(Palette.attention)
                 Button("Get the Model…") { isShowingModels = true }
             }
         }
@@ -570,28 +456,6 @@ struct TranscriptPane: View {
             }
             .padding(16)
         }
-        .frame(width: 540)
-    }
-}
-
-extension TranscriptionCoordinator.State {
-
-    var label: String {
-        switch self {
-        case .idle: "Not transcribing"
-        case .preparing: "Starting…"
-        case .running: "Listening"
-        case .finishing: "Finishing…"
-        case .unavailable: "Unavailable"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .idle: .secondary
-        case .preparing, .finishing: Palette.ink
-        case .running: Palette.ink
-        case .unavailable: Palette.ink
-        }
+        .frame(width: 540).background(Palette.ground)
     }
 }

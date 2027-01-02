@@ -42,34 +42,29 @@ struct SettingsTab: View {
                         }
                     }
                     VStack(alignment: .leading) {
-                        Text("Input gain \(settings.micGain, format: .number.precision(.fractionLength(2)))")
-                            .font(.caption)
+                        Text("My volume").font(.subheadline)
                         Slider(value: $settings.micGain, in: 0...2)
                     }
                 }
 
                 Section {
-                    Toggle("Transcribe automatically while recording",
+                    Toggle("Write while recording",
                            isOn: $settings.liveTranscriptionEnabled)
-                    Picker("Ambiguous script", selection: $settings.scriptPreference) {
+                    Picker("Write Urdu and Hindi in", selection: $settings.scriptPreference) {
                         ForEach(ScriptPreference.allCases, id: \.self) { preference in
                             Text(preference.displayName).tag(preference)
                         }
                     }
                 } header: {
-                    Text("Transcription")
+                    Text("Writing it down")
                 } footer: {
                     // Says why the default is off, rather than leaving the user
                     // to assume the feature is broken.
-                    Text("Off by default on iPhone. iOS does not allow an app to "
-                         + "use the GPU while it is in the background, so a live "
-                         + "pass would stop the moment the screen locked. "
-                         + "Transcribe from a recording's own screen instead, "
-                         + "with Scribe open.")
+                    Text("An iPhone can only do this while Scribe is open and the screen is on. Your Mac does it by itself afterwards, and better.")
                 }
 
                 Section {
-                    Picker("Stop after", selection: Binding(
+                    Picker("Stop by itself after", selection: Binding(
                         get: { settings.autoStopAfter ?? 0 },
                         set: { engine.setAutoStop($0 == 0 ? nil : $0) })) {
                             Text("Never").tag(TimeInterval(0))
@@ -79,30 +74,26 @@ struct SettingsTab: View {
                             Text("2 hours").tag(TimeInterval(2 * 60 * 60))
                             Text("4 hours").tag(TimeInterval(4 * 60 * 60))
                         }
-                    Picker("Segment length", selection: $settings.segmentDuration) {
+                    Picker("Save for good every", selection: $settings.segmentDuration) {
                         Text("1 minute").tag(TimeInterval(60))
                         Text("2 minutes").tag(TimeInterval(120))
                         Text("5 minutes").tag(TimeInterval(300))
                     }
-                    Toggle("Keep segment files after joining",
+                    Toggle("Also keep the single pieces",
                            isOn: $settings.keepSegmentsAfterConcat)
                 } header: {
                     Text("Recording")
                 } footer: {
-                    Text("Audio is written in segments and joined when you stop. "
-                         + "Shorter segments lose less if iOS terminates Scribe "
-                         + "while it is in the background, which it does without "
-                         + "warning.")
+                    Text("If the iPhone ends Scribe in the middle of a recording, only what came after the last save is lost.")
                 }
 
                 calendarSection.id("naming")
-                meetingDetectionSection
 
-                Section("Recognition") {
+                Section("Words") {
                     NavigationLink {
                         VocabularyEditor()
                     } label: {
-                        LabeledContent("Custom vocabulary") {
+                        LabeledContent("Names and words it should know") {
                             Text(settings.vocabulary.isEmpty
                                  ? "None"
                                  : "\(settings.vocabulary.terms.count)")
@@ -113,7 +104,7 @@ struct SettingsTab: View {
                 ChatGPTSettingsSection()
 
                 Section("Storage") {
-                    LabeledContent("Free space", value: engine.diskGuard.formattedAvailable)
+                    LabeledContent("Free on this iPhone", value: engine.diskGuard.formattedAvailable)
                     LabeledContent("Recordings", value: "\(engine.sessions.count)")
                 }
 
@@ -128,22 +119,13 @@ struct SettingsTab: View {
                 } header: {
                     Text("Appearance")
                 } footer: {
-                    Text("System follows the appearance in iOS Settings, including "
-                         + "its automatic switch at sunset. Light and Dark override "
-                         + "it for Scribe only.")
+                    Text("System is as the rest of your iPhone.")
                 }
                 // Anchored for the same reason the naming section is: this sits
                 // below the fold, and the debug scroll flag is the only way to
                 // photograph it without a UI test target.
                 .id("appearance")
 
-                Section("Scripts") {
-                    ForEach([TextScript.arabic, .devanagari], id: \.self) { script in
-                        LabeledContent(script.displayName,
-                                       value: TranscriptTypography.faceName(for: script)
-                                            ?? "System font")
-                    }
-                }
                 AboutSection()
                 }
                 .listRowBackground(Palette.page.opacity(0.70))
@@ -224,50 +206,15 @@ struct SettingsTab: View {
                     Button("Open Settings") { Permissions.openSettings(.calendars) }
                 }
                 if engine.calendarTitles.access == .restricted {
-                    Text("A profile or Screen Time restriction on this iPhone "
-                         + "blocks calendar access. Recordings keep the date "
-                         + "and time as their name.")
+                    Text("This iPhone does not let apps read the calendar.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
         } header: {
-            Text("Naming")
+            Text("Names")
         } footer: {
-            Text("A recording started inside a meeting takes that meeting's "
-                 + "name. Scribe skips all-day events, ones you have declined "
-                 + "and ones with no other guests, because those are not "
-                 + "meetings — and if nothing fits it keeps the date and time "
-                 + "rather than guessing. Renaming a recording yourself always "
-                 + "wins.")
-        }
-    }
-
-    // MARK: Meeting detection
-
-    /// Says plainly that this is a Mac feature.
-    ///
-    /// A disabled switch would imply a permission the user could go and grant.
-    /// There is none: iOS does not publish what other apps are doing with the
-    /// microphone, and there is no background process an app could keep alive
-    /// to watch if it did. Pointing at calendar naming is the useful half of
-    /// the answer, because that is the counterpart that does work here.
-    @ViewBuilder
-    private var meetingDetectionSection: some View {
-        if !MeetingDetection.isAppDetectionSupported {
-            Section {
-                Label("Not available on iPhone", systemImage: "macwindow")
-                    .foregroundStyle(.secondary)
-            } header: {
-                Text("Detecting meetings")
-            } footer: {
-                Text("On a Mac, Scribe notices when Zoom, Teams or a browser "
-                     + "opens the microphone and offers to record. iOS does not "
-                     + "let an app see what other apps are doing with the "
-                     + "microphone, and gives it no way to keep watching in the "
-                     + "background, so there is nothing to switch on here. "
-                     + "Calendar naming above is the closest thing on a phone.")
-            }
+            Text("A recording is named after the meeting in your calendar at that time. Without one, your Mac names it after what it was about. A name that you give is never changed.")
         }
     }
 }

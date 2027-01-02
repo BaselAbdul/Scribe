@@ -13,6 +13,7 @@ extension Assistant {
 
     func start() {
         load()
+        openIntentDesk()
         phoneDesk.start()
         onUnderstood = { [weak self] found in
             let count = found.insights.count { $0.state == .open && [.commitment, .decision, .openQuestion].contains($0.kind) }
@@ -20,10 +21,12 @@ extension Assistant {
         }
         Task { [weak self] in
             await self?.checkHealth()
+            self?.prepareMeaning()
             // Morning is whenever the Mac is first looked at, and once a day.
             while !Task.isCancelled {
                 self?.sayGoodMorning()
                 self?.lookAhead()
+                if let self { UpdateWatch.shared.lookIfDue(isRecording: self.engine.state.isActive) }
                 try? await Task.sleep(for: .seconds(240))
             }
         }
@@ -41,14 +44,14 @@ extension Assistant {
     /// reason to ask.
     private func lookAhead(now: Date = Date()) {
         guard engine.settings.calendarNaming, engine.calendarTitles.access == .granted, let next = engine.calendarTitles.next(within: 600, from: now), spokenOf != next.id else { return }
-        let words = Set((next.title + " " + next.people.joined(separator: " ")).lowercased().split { !$0.isLetter }.map(String.init).filter { $0.count > 2 })
-        let open = promises.filter { promise in
-            guard promise.isOpen, let session = promise.proofs.first.flatMap({ session($0.sessionID) }) else { return false }
-            let names = (session.people ?? []).compactMap(\.name) + [promise.owner]
-            return names.contains { name in name.lowercased().split(separator: " ").contains { words.contains(String($0)) } } || session.title.localizedCaseInsensitiveCompare(next.title) == .orderedSame
-        }
+        let card = before(next.title, next.people)
         spokenOf = next.id
-        tell(.beforeMeeting, count: open.count, about: nil)
+        tell(.beforeMeeting, count: (card?.yours.count ?? 0) + (card?.theirs.count ?? 0), about: nil)
+    }
+
+    /// What is still open with the people of a meeting.
+    func before(_ title: String, _ people: [String]) -> BeforeMeeting? {
+        BeforeMeeting.make(title: title, people: people, meetings: engine.sessions.compactMap { session in insights[session.id].map { (session, $0) } })
     }
 
     private func tell(_ moment: BriefTiming.Moment, count: Int, about id: UUID?) {

@@ -31,7 +31,7 @@ struct StorageLocationTests {
     // MARK: Choosing a folder
 
     @Test func anUnsetLocationMeansTheDefault() {
-        let defaults = UserDefaults(suiteName: "scribe-test-\(UUID().uuidString)")!
+        let defaults = UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe-test-\(UUID().uuidString)")!
         #expect(SessionStore.configuredRoot(defaults: defaults) == SessionStore.defaultRoot)
         #expect(SessionStore.storageLocationProblem(defaults: defaults) == nil)
     }
@@ -39,7 +39,7 @@ struct StorageLocationTests {
     @Test func aChosenFolderIsUsedWhenItIsWritable() {
         let root = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
-        let defaults = UserDefaults(suiteName: "scribe-test-\(UUID().uuidString)")!
+        let defaults = UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe-test-\(UUID().uuidString)")!
         defaults.set(root.path, forKey: SessionStore.recordingsDirectoryKey)
 
         #expect(SessionStore.configuredRoot(defaults: defaults).path == root.path)
@@ -50,7 +50,7 @@ struct StorageLocationTests {
     /// recording into the wrong place, so this falls back rather than failing —
     /// but it must not do so silently.
     @Test func anUnreachableFolderFallsBackAndSaysSo() {
-        let defaults = UserDefaults(suiteName: "scribe-test-\(UUID().uuidString)")!
+        let defaults = UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe-test-\(UUID().uuidString)")!
         defaults.set("/Volumes/NoSuchDisk/Scribe",
                      forKey: SessionStore.recordingsDirectoryKey)
 

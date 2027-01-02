@@ -1,0 +1,31 @@
+// Questions over the invented meetings, to measure whether Ask looks in the right place. question | words in the line that answers it
+How much money is there for hosting? | hosting budget is forty thousand
+When do we ship? | then we ship on Monday
+Who talks to finance? | I can do that, but not before Wednesday
+What happens when many people log in? | login page becomes very slow
+Why is the customer angry? | ग्राहक बहुत नाराज़
+When will last month's accounts be finished? | मंगलवार तक मुकम्मल
+customer se kaun baat karega | उनसे ख़ुद बात
+Is the presentation ready for the demo? | demo
+How many suppliers made an offer? | quotation بھیجی
+What did we decide about the mobile app? | not going to build the mobile app
+What is the client's total budget? | twelve lakh
+Who sends the signed contract? | signed contract to the client
+When is the launch now? | twentieth of January
+Who shares the notes of the meeting? | minutes and the test report
+What is wrong with the payment? | payment tests are still failing
+Who fixes the sign-in problem? | fix the login bug
+Who will teach the new colleagues? | train the new support people
+design ki manzoori kaun lega | design team se approval
+Do we agree on the price? | keep the old pricing
+What colour will the site have? | hum neela hi rakhenge
+Who repairs the buttons on phones? | jumeraat tak theek kar dunga
+How much did we spend this month? | do lakh se zyada
+When is the interview with the new colleague? | peer ko subah gyarah
+Do we need somebody who can draw? | designer bhi chahiye
+bijli ka kya hua | bijli chali gayi
+Why did the bill go up? | server ka bill barh gaya
+How many refunds are open in Lahore? | refunds for Lahore
+What does the cheapest plan cost? | starter plan is 1,900
+When are the refunds done? | clear the Lahore refunds by Friday
+Who was late to the call? | stuck in the lift

@@ -33,6 +33,7 @@ struct ScreenTextRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 16)
                 .padding(.top, 3)
+                .accessibilityLabel("On the screen")
 
             VStack(alignment: .leading, spacing: 5) {
                 header
@@ -48,10 +49,10 @@ struct ScreenTextRow: View {
                     Button(isExpanded
                            ? "Show less"
                            : "Show all \(lines.count) lines") {
-                        withAnimation(.easeOut(duration: 0.12)) { isExpanded.toggle() }
+                        gently(.easeOut(duration: 0.12)) { isExpanded.toggle() }
                     }
                     .buttonStyle(.link)
-                    .font(.caption)
+                    .font(.sized(.caption))
                 }
                 if entry.droppedLineCount > 0 {
                     // Said rather than hidden. A screenful of script the
@@ -61,7 +62,7 @@ struct ScreenTextRow: View {
                          ? "1 line could not be read reliably and was left out."
                          : "\(entry.droppedLineCount) lines could not be read "
                            + "reliably and were left out.")
-                        .font(.caption)
+                        .font(.sized(.caption))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -83,18 +84,18 @@ struct ScreenTextRow: View {
                 .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.secondary)
             Text("On screen")
-                .font(.caption.weight(.medium))
+                .font(.sized(.caption).weight(.medium))
                 .foregroundStyle(.secondary)
             if let source = entry.appName {
                 Text("· \(source)")
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             // Only worth saying when it was up long enough to mean something.
             if entry.duration >= 30 {
                 Text("· shown for \(Self.duration(entry.duration))")
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
             }
         }
@@ -132,7 +133,7 @@ struct ScreenTextIndicator: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.caption)
+        .font(.sized(.caption))
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background {

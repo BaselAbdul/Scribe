@@ -22,6 +22,7 @@ struct ListenTab: View {
                     dial
                     if isLive { controls } else { lengths }
                     problem
+                    if isLive, let current = engine.currentSession { Notepad(folder: engine.store.directory(for: current.id)) { engine.mediaElapsed } }
                     if !isLive { arrivals }
                     if !words.isEmpty { transcript }
                     if !isLive { finished }
@@ -30,6 +31,7 @@ struct ListenTab: View {
                 .padding(.horizontal, Space.card).padding(.vertical, Space.large)
                 .frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background { Wash(isLive ? .listening : .calm) }
             .navigationTitle(title)
             .toolbar {
@@ -103,12 +105,12 @@ struct ListenTab: View {
     private var lengths: some View {
         VStack(spacing: Space.small) {
             Picker("Stop by itself", selection: Binding(get: { settings.autoStopAfter ?? 0 }, set: { engine.setAutoStop($0 == 0 ? nil : $0) })) {
-                Text("Until I stop").tag(TimeInterval(0))
-                Text("15 minutes").tag(TimeInterval(900))
-                Text("30 minutes").tag(TimeInterval(1_800))
-                Text("1 hour").tag(TimeInterval(3_600))
-                Text("2 hours").tag(TimeInterval(7_200))
-                Text("4 hours").tag(TimeInterval(14_400))
+                Text("Listens until I stop it").tag(TimeInterval(0))
+                Text("Stops after 15 minutes").tag(TimeInterval(900))
+                Text("Stops after 30 minutes").tag(TimeInterval(1_800))
+                Text("Stops after 1 hour").tag(TimeInterval(3_600))
+                Text("Stops after 2 hours").tag(TimeInterval(7_200))
+                Text("Stops after 4 hours").tag(TimeInterval(14_400))
             }
             .pickerStyle(.menu).buttonStyle(.glass).controlSize(.large)
             Text("Keeps listening with the screen locked.").font(.footnote).foregroundStyle(Palette.quiet)
@@ -122,6 +124,13 @@ struct ListenTab: View {
                 Button("Dismiss") { engine.dismissLastError() }
             }
             .card()
+        } else if let notice = engine.trackNotice, engine.state.isActive {
+            VStack(alignment: .leading, spacing: Space.small) {
+                Label(notice.title, systemImage: "mic.slash").font(.body.weight(.medium)).foregroundStyle(Palette.attention)
+                Text(notice.advice).font(.subheadline).foregroundStyle(Palette.quiet)
+                Button("It\u{2019}s Fine") { engine.dismissTrackNotice() }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).card()
         } else if let status = engine.statusMessage { Text(status).font(.footnote).foregroundStyle(Palette.quiet) }
     }
 

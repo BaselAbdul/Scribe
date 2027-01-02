@@ -79,6 +79,8 @@ public struct Insight: Codable, Sendable, Identifiable, Equatable {
     public var state: InsightState
     public var author: InsightAuthor
     public var certainty: Certainty
+    /// What the second opinion was. `nil` when there was none, and then it is shown.
+    public var verdict: Verdict?
 
     public init(id: UUID = UUID(), kind: InsightKind, text: String, ownerID: String? = nil, duePhrase: String? = nil,
                 dueDate: Date? = nil, evidence: [Evidence], history: [InsightChange] = [], state: InsightState = .open,
@@ -96,6 +98,8 @@ public struct Insight: Codable, Sendable, Identifiable, Equatable {
         self.certainty = certainty
     }
 
+    /// Worth showing straight away.
+    public var isProminent: Bool { (verdict ?? .real) == .real }
     public var isDismissed: Bool { if case .dismissed = state { true } else { false } }
     /// Where in the meeting it first came up.
     public var firstHeard: TimeInterval { evidence.map(\.start).min() ?? 0 }
@@ -144,6 +148,15 @@ public struct MeetingInsights: Codable, Sendable, Equatable {
     /// Subjects that had content and led to nothing listed above.
     public var alsoDiscussed: [String]
     public var coverage: [CoverageSpan]
+    /// How many things the model pointed at whose words could not be found. `nil` when it
+    /// was read before this was counted.
+    public var refused: Int?
+    /// What it was about, part by part. `nil` when it was read before there was one.
+    public var outline: Outline?
+    /// What was said about the user's own notes.
+    public var notes: [FilledNote]?
+    /// What the meeting could be called. Used only while nobody has named it.
+    public var title: String?
 
     public init(sessionID: UUID, transcriptFingerprint: String, modelID: String,
                 createdAt: Date = Date(timeIntervalSinceReferenceDate: Date().timeIntervalSinceReferenceDate.rounded()),
@@ -199,6 +212,12 @@ public struct MeetingInsights: Codable, Sendable, Equatable {
             } else if !fresh.insights.contains(where: { $0.id == one.id }) { fresh.insights.append(one) }
         }
         return fresh
+    }
+
+    /// What is said instead of "nothing was decided" when that is not known.
+    public static func unproven(_ count: Int) -> String {
+        (count == 1 ? "Scribe noticed one thing but could not find the exact words for it." : "Scribe noticed \(count) things but could not find the exact words for them.")
+            + " The transcript may be unclear."
     }
 
     public var minutesUnderstood: (understood: Int, total: Int) {

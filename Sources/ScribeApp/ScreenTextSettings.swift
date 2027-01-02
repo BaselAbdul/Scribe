@@ -41,32 +41,14 @@ struct ScreenTextSettings: View {
                     permissionRow
                 }
             } header: {
-                Text("Screen text")
+                Text("Words on the screen")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("""
-                        Slides, shared documents, code and chat are what carry the \
-                        context of an online meeting, and none of it is spoken. Scribe \
-                        can read the text off your meeting window every couple of \
-                        seconds and keep it beside the transcript, timestamped, so a \
-                        slide shown twenty minutes in sits next to what was being said \
-                        at the time.
-                        """)
-                    Text("""
-                        Nothing leaves your Mac. The text is recognised on device, and \
-                        no screenshots are kept — only the text, which is a few tens of \
-                        kilobytes an hour rather than the gigabytes a screen recording \
-                        would be.
-                        """)
-                    Text("""
-                        Turning this on asks macOS for permission to record the screen. \
-                        That permission is broad; what Scribe does with it is not. It \
-                        captures one window or one application, chosen below, and never \
-                        your whole desktop, so notifications, password managers and \
-                        unrelated tabs are not captured even while it is running.
-                        """)
+                    Text("What is on a slide is often never said. Scribe reads it off your meeting window and puts it next to what was being said then.")
+                    Text("It is read on this Mac. Only the words are kept, and no picture.")
+                    Text("Your Mac will ask whether Scribe may record the screen. Scribe looks at one window or app, which you choose, and never at the whole screen.")
                 }
-                .font(.caption)
+                .font(.sized(.caption))
                 .foregroundStyle(.secondary)
             }
 
@@ -94,11 +76,11 @@ struct ScreenTextSettings: View {
             switch screenPermission {
             case .granted:
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.ink)
-                Text("macOS has granted Scribe permission to record the screen.")
+                Text("Your Mac lets Scribe see the screen.")
             case .denied, .notDetermined:
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.ink)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("macOS has not granted permission to record the screen yet.")
+                    Text("Your Mac does not let Scribe see the screen yet.")
                     // The first capture is what prompts, and the prompt only
                     // appears once. After that the only route is the Settings
                     // pane, so the button goes straight there rather than
@@ -113,12 +95,12 @@ struct ScreenTextSettings: View {
                     ProgressView().controlSize(.small)
                     Text("Checking…")
                 } else {
-                    Text("Permission state unknown.")
+                    Text("Not known yet.")
                 }
             }
             Spacer()
         }
-        .font(.callout)
+        .font(.sized(.callout))
     }
 
     private func checkPermission() {
@@ -150,22 +132,18 @@ struct ScreenTextSettings: View {
             }
             .pickerStyle(.menu)
 
-            Button("Refresh the list of windows") {
+            Button("Look Again") {
                 Task { applications = await ScreenTextRecorder.capturableApplications() }
             }
             .buttonStyle(.link)
         } header: {
-            Text("What is captured")
+            Text("What is read")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text(settings.screenTextSource.explanation)
-                Text("""
-                    An application rather than a particular window, because window \
-                    identifiers do not survive the app being relaunched — Scribe finds \
-                    the right window when the recording starts.
-                    """)
+                Text("Scribe finds the right window of it when a recording starts.")
             }
-            .font(.caption)
+            .font(.sized(.caption))
             .foregroundStyle(.secondary)
         }
     }
@@ -194,7 +172,7 @@ struct ScreenTextSettings: View {
     @ViewBuilder
     private var detailSection: some View {
         Section {
-            Picker("Check the screen", selection: Binding(
+            Picker("Look at the screen", selection: Binding(
                 get: { settings.screenTextInterval },
                 set: { settings.screenTextInterval = $0 }
             )) {
@@ -203,19 +181,13 @@ struct ScreenTextSettings: View {
                 Text("Every 5 seconds").tag(5.0)
                 Text("Every 10 seconds").tag(10.0)
             }
-            Toggle("Show what is being read while recording", isOn: Binding(
+            Toggle("Show what is being read", isOn: Binding(
                 get: { settings.screenTextShowsLiveIndicator },
                 set: { settings.screenTextShowsLiveIndicator = $0 }
             ))
         } footer: {
-            Text("""
-                Text is only recognised when the screen actually changes, so a slide \
-                left up for ten minutes costs nothing after the first read no matter \
-                which interval is chosen. macOS shows its own indicator whenever \
-                anything is recording the screen; this adds what Scribe is reading, \
-                which is the part the system indicator cannot tell you.
-                """)
-            .font(.caption)
+            Text("A slide that stays is read once, however often Scribe looks.")
+            .font(.sized(.caption))
             .foregroundStyle(.secondary)
         }
     }
@@ -245,11 +217,8 @@ struct ScreenTextSettings: View {
         } header: {
             Text("What cannot be read")
         } footer: {
-            Text("""
-                Spoken Urdu and spoken Hindi are transcribed as usual. This is only \
-                about writing on the screen.
-                """)
-            .font(.caption)
+            Text("This is only about writing on the screen. What is spoken is written down in every language.")
+            .font(.sized(.caption))
             .foregroundStyle(.secondary)
         }
     }
@@ -260,17 +229,13 @@ struct ScreenTextSettings: View {
     private var costSection: some View {
         Section {
             Text(engine.screenTextCost.summary)
-                .font(.callout)
+                .font(.sized(.callout))
                 .textSelection(.enabled)
         } header: {
-            Text("What it has cost")
+            Text("What it takes")
         } footer: {
-            Text("""
-                Measured rather than estimated. This feature is only worth having if \
-                it is cheap, so the numbers are here to be checked against your own \
-                meetings.
-                """)
-            .font(.caption)
+            Text("What reading the screen has taken from your Mac.")
+            .font(.sized(.caption))
             .foregroundStyle(.secondary)
         }
     }

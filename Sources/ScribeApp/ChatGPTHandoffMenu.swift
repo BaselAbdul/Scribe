@@ -262,7 +262,7 @@ struct HandoffConfirmationSheet: View {
             Divider()
             footer
         }
-        .frame(width: 480)
+        .frame(width: 480).background(Palette.ground)
         .frame(maxHeight: 560)
     }
 
@@ -270,15 +270,15 @@ struct HandoffConfirmationSheet: View {
         HStack(spacing: 12) {
             Image(systemName: pending.requiresConsent
                   ? "hand.raised.fill" : "arrow.up.forward.app.fill")
-                .font(.title)
+                .font(.sized(.title))
                 .foregroundStyle(Palette.ink)
             VStack(alignment: .leading, spacing: 2) {
                 Text(pending.requiresConsent
                      ? "This sends your transcript to \(pending.plan.destination.assistant == "Claude" ? "Anthropic" : "OpenAI")"
                      : "Ready to hand off")
-                    .font(.headline)
+                    .font(.sized(.headline))
                 Text(pending.promptTitle)
-                    .font(.subheadline)
+                    .font(.sized(.subheadline))
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -315,7 +315,7 @@ struct HandoffConfirmationSheet: View {
             Text("•").foregroundStyle(.secondary)
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
-        .font(.callout)
+        .font(.sized(.callout))
     }
 
     /// What is about to happen, in the words of the plan itself, so a fallback
@@ -331,10 +331,10 @@ struct HandoffConfirmationSheet: View {
             } icon: {
                 Image(systemName: plan.isInline ? "checkmark.circle" : "doc.on.clipboard")
             }
-            .font(.callout)
+            .font(.sized(.callout))
 
             Text(detail)
-                .font(.caption)
+                .font(.sized(.caption))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -395,16 +395,16 @@ struct CustomPromptSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Custom Prompt")
-                .font(.headline)
+                .font(.sized(.headline))
             Text("What should ChatGPT do with this transcript? The meeting's date, "
                  + "length and languages are added for you, along with the transcript "
                  + "itself — so this is only the instruction.")
-                .font(.caption)
+                .font(.sized(.caption))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             TextEditor(text: $text)
-                .font(.body)
+                .font(.sized(.body))
                 .frame(height: 130)
                 .overlay(alignment: .topLeading) {
                     if text.isEmpty {
@@ -440,7 +440,7 @@ struct CustomPromptSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 460)
+        .frame(width: 460).background(Palette.ground)
     }
 }
 

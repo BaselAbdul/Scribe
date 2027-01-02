@@ -35,7 +35,7 @@ struct MenuBarLabel: View {
         } else {
             switch engine.state {
             case .idle, .stopping:
-                Image(systemName: engine.state.menuBarSymbol)
+                Image(systemName: engine.state.menuBarSymbol).accessibilityLabel("Scribe, \(engine.state.label)")
             case .recording, .paused:
                 HStack(spacing: 4) {
                     // A pending stop displaces the elapsed time rather than
@@ -150,7 +150,9 @@ struct MenuBarPanel: View {
             // while it can still be put right.
             LevelMeter(title: "You", systemImage: AudioSource.microphone.symbol, level: engine.micLevel, isEnabled: engine.settings.micEnabled, suspendedNote: engine.microphoneSuspensionNote)
             LevelMeter(title: "The others", systemImage: AudioSource.systemAudio.symbol, level: engine.systemLevel, isEnabled: engine.settings.systemAudioEnabled)
-            if engine.settings.systemAudioEnabled, !engine.systemAudioActive {
+            if let notice = engine.trackNotice {
+                Label(notice.advice, systemImage: "exclamationmark.triangle.fill").font(.system(size: 12)).foregroundStyle(Palette.attention).fixedSize(horizontal: false, vertical: true)
+            } else if engine.settings.systemAudioEnabled, !engine.systemAudioActive {
                 Label("The others are not being heard. Check that the call is playing on this Mac.", systemImage: "exclamationmark.triangle.fill").font(.system(size: 12)).foregroundStyle(Palette.attention).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -166,6 +168,7 @@ struct MenuBarPanel: View {
         if !assistant.insights.isEmpty {
             Button {
                 engine.settings.selectedPane = "today"
+                NSApp.setActivationPolicy(.regular)
                 openWindow(id: WindowID.main)
                 NSApp.activate()
             } label: {
@@ -243,6 +246,7 @@ struct MenuBarPanel: View {
     private var footer: some View {
         HStack {
             Button("Open Scribe") {
+                NSApp.setActivationPolicy(.regular)
                 openWindow(id: WindowID.main)
                 NSApp.activate()
             }

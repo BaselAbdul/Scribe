@@ -16,19 +16,27 @@ public struct CalendarEventSummary: Sendable, Equatable {
     /// More than one attendee. A solo block called "Focus" is on the calendar
     /// at the same moment and is not what the recording is of.
     public var hasOtherAttendees: Bool
+    /// The others, by name.
+    public var invited: [String] = []
+    /// It can be joined from a computer.
+    public var hasCallLink = false
 
     public init(title: String,
                 start: Date,
                 end: Date,
                 isAllDay: Bool = false,
                 isDeclined: Bool = false,
-                hasOtherAttendees: Bool = true) {
+                hasOtherAttendees: Bool = true,
+                invited: [String] = [],
+                hasCallLink: Bool = false) {
         self.title = title
         self.start = start
         self.end = end
         self.isAllDay = isAllDay
         self.isDeclined = isDeclined
         self.hasOtherAttendees = hasOtherAttendees
+        self.invited = invited
+        self.hasCallLink = hasCallLink
     }
 
     public var duration: TimeInterval { end.timeIntervalSince(start) }

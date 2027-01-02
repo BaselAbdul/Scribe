@@ -42,6 +42,56 @@ struct AskEngineTests {
         #expect(answer.lines.first?.evidence.start == 0 && answer.lines.first?.sessionTitle == "Budget call")
     }
 
+    @Test("A person and a time narrow down where it looks")
+    func scoped() {
+        var first = Self.first, second = Self.second
+        first.transcript = [TranscriptSegment(text: "the price is too high", startMediaTime: 0, endMediaTime: 4, source: .mixed, speakerID: "a"), TranscriptSegment(text: "the price is fine for me", startMediaTime: 40, endMediaTime: 44, source: .mixed, speakerID: "b")]
+        first.people = [SessionPerson(id: "a", name: "Rishi Mehta"), SessionPerson(id: "b", name: "Sana")]
+        second.transcript.append(TranscriptSegment(text: "the price again", startMediaTime: 20, endMediaTime: 24, source: .mixed))
+        var index = TranscriptIndex(); index.rebuild(from: [first, second])
+        let voices = AskEngine.Voices([first, second]), now = second.createdAt.addingTimeInterval(3_600)
+        func look(_ question: String) -> [AskEngine.Passage] {
+            let scope = AskScope.read(question, people: voices.everybody, now: now)
+            return AskEngine.passages(for: scope.rest, index: index, insights: [], only: nil, scope: scope, voices: voices)
+        }
+        #expect(look("what did Sana say about the price").first?.lines.contains { $0.text.contains("fine for me") } == true)
+        #expect(Set(look("what was said about the price today").map(\.sessionID)) == [second.id])
+        #expect(Set(look("what was said about the price").map(\.sessionID)) == [first.id, second.id])
+        #expect(look("what about the price in March").isEmpty)
+    }
+
+    @Test("A follow-up is understood with the question before it, and a whole question is left alone")
+    func followUp() async throws {
+        let asked = Counter()
+        let engine = AskEngine(model: Scripted { all, user in
+            if all.contains(Prompts.followUp) { asked.add("again"); #expect(user.contains("1. what is the hosting budget")); return #"{"question":"who approved the final design"}"# }
+            if all.contains(Prompts.wordsMark) { return #"{"words":[]}"# }
+            #expect(user.contains("Question: who approved the final design") || user.contains("Question: what did the client say about the final design"))
+            return #"{"lines":[{"text":"The client approved it.","quote":"the client approved the final design","source":1}]}"#
+        })
+        #expect(try await engine.ask("and who approved that", index: Self.index(), insights: [], earlier: ["what is the hosting budget"]).lines.count == 1)
+        #expect(try await engine.ask("what did the client say about the final design", index: Self.index(), insights: [], earlier: ["what is the hosting budget"]).lines.count == 1)
+        #expect(asked["again"] == 1)
+    }
+
+    @Test("With meaning it asks for other words only when it found nothing")
+    func quickFirst() async throws {
+        let index = MeaningIndex(model: MeaningTests.Fake()), calls = Counter()
+        await index.put(MeetingMeaning(fingerprint: "", pieces: [.init(start: 0, end: 4, words: [1, 0, 0], sound: nil)]), for: Self.first.id)
+        func engine(_ quote: String) -> AskEngine {
+            AskEngine(model: Scripted { all, _ in
+                if all.contains(Prompts.wordsMark) { calls.add("words"); return #"{"words":["hosting"]}"# }
+                calls.add("answer")
+                return #"{"lines":[{"text":"It is 40,000.","quote":"\#(quote)","source":1}]}"#
+            }, meaning: index)
+        }
+        // Not one word of the question was said.
+        #expect(try await engine("hosting budget is forty thousand").ask("how much money have we got", index: Self.index(), insights: []).lines.count == 1)
+        #expect(calls["words"] == 0 && calls["answer"] == 1)
+        #expect(try await engine("nobody said this at all").ask("how much money have we got", index: Self.index(), insights: []).notFound)
+        #expect(calls["words"] == 1)
+    }
+
     @Test("An answer nobody said is removed, and with nothing left it says so")
     func invented() async throws {
         let answer = try await Self.engine { _ in

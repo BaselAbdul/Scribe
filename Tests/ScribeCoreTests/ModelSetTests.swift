@@ -39,6 +39,13 @@ struct ModelSetTests {
                          sha256: SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), url: url)
     }
 
+    @Test("The ear for two languages comes in the size the Mac can carry", arguments: [(8, nil), (16, "q5"), (24, "q8"), (64, "q8")] as [(UInt64, String?)])
+    func hearing(gigabytes: UInt64, size: String?) {
+        let set = ModelSet.hearing(memory: gigabytes * 1_073_741_824)
+        #expect((set == nil) == (size == nil))
+        if let size { #expect(set?.files.first?.fileName.contains(size) == true && set?.host == "github.com") }
+    }
+
     @Test("every file of the improving set is named exactly, so nobody can be given another one", arguments: ModelSet.improving.files)
     func exact(file: ModelFile) {
         #expect(file.sha256.count == 64 && file.byteCount > 0)

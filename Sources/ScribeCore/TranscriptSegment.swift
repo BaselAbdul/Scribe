@@ -67,6 +67,9 @@ public struct TranscriptSegment: Sendable, Codable, Identifiable, Equatable {
     /// What the other recognisers heard, kept so an unclear line can be settled
     /// by a person instead of being guessed at.
     public var alternatives: [Witness]?
+    /// The words in the letters the recogniser wrote, when they are shown in others. Kept so
+    /// that the choice of letters can be changed later.
+    public var heard: String?
 
     public init(id: UUID = UUID(),
                 text: String,
@@ -83,7 +86,8 @@ public struct TranscriptSegment: Sendable, Codable, Identifiable, Equatable {
                 romanizedText: String? = nil,
                 speakerID: String? = nil,
                 certainty: Certainty? = nil,
-                alternatives: [Witness]? = nil) {
+                alternatives: [Witness]? = nil,
+                heard: String? = nil) {
         self.id = id
         self.text = text
         self.startMediaTime = startMediaTime
@@ -100,6 +104,7 @@ public struct TranscriptSegment: Sendable, Codable, Identifiable, Equatable {
         self.speakerID = speakerID
         self.certainty = certainty
         self.alternatives = alternatives
+        self.heard = heard
     }
 
     public var duration: TimeInterval { max(0, endMediaTime - startMediaTime) }
@@ -140,7 +145,7 @@ public struct TranscriptSegment: Sendable, Codable, Identifiable, Equatable {
         case id, text, startMediaTime, endMediaTime, localeIdentifier
         case confidence, languageConfidence, isLanguageAmbiguous
         case isLanguageOverridden, source, isFinal, engineIdentifier
-        case romanizedText, speakerID, certainty, alternatives
+        case romanizedText, speakerID, certainty, alternatives, heard
     }
 
     public init(from decoder: any Decoder) throws {
@@ -161,6 +166,7 @@ public struct TranscriptSegment: Sendable, Codable, Identifiable, Equatable {
         speakerID = try c.decodeIfPresent(String.self, forKey: .speakerID)
         certainty = try c.decodeIfPresent(Certainty.self, forKey: .certainty)
         alternatives = try c.decodeIfPresent([Witness].self, forKey: .alternatives)
+        heard = try c.decodeIfPresent(String.self, forKey: .heard)
     }
 }
 
@@ -175,7 +181,7 @@ public enum AudioSource: String, Sendable, Codable, CaseIterable {
         switch self {
         case .microphone: "Microphone"
         case .systemAudio: "System Audio"
-        case .mixed: "Mixed"
+        case .mixed: "Both sides"
         }
     }
 }

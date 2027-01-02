@@ -1,4 +1,5 @@
 import AppKit
+import CoreSpotlight
 import ScribeAudio
 import ScribeCore
 import ScribeInsight
@@ -95,6 +96,7 @@ struct MainWindowView: View {
             // The control channel and the menus choose a pane this way too.
             if let requested = Pane(rawValue: new), requested != pane { pane = requested }
         }
+        .onContinueUserActivity(CSSearchableItemActionType) { _ = assistant.openFromSpotlight($0) }
         .onChange(of: engine.state) { old, new in
             // Seeing the words arrive is how somebody knows that it is working.
             if old == .idle, new == .recording, pane == .today || pane == .meetings { pane = .live }
@@ -147,7 +149,7 @@ struct ThinkingStatus: View {
     var body: some View {
         if let text {
             VStack(alignment: .leading, spacing: 4) {
-                Text(text).font(.system(size: 11)).foregroundStyle(Palette.quiet).lineLimit(2)
+                Text(text).font(.sized(11)).foregroundStyle(Palette.quiet).lineLimit(2)
                 if case .reading(_, let fraction, _) = assistant.thinking.status { ProgressView(value: fraction).controlSize(.small) }
             }
             .padding(.horizontal, Space.medium).padding(.bottom, Space.small)
@@ -160,6 +162,7 @@ struct ThinkingStatus: View {
         switch assistant.thinking.status {
         case .reading(let id, _, _): "Reading “\(assistant.session(id)?.title ?? "a meeting")”"
         case .waitingForPower: "Meetings will be read when this Mac is charging."
+        case .waitingForMemory: "Meetings will be read when other apps need less memory."
         case .unavailable: "Meetings are waiting. See Settings, Intelligence."
         case .idle, .failed: nil
         }
@@ -177,7 +180,7 @@ struct SidebarToggle: ToolbarContent {
 
     private var item: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button(isNarrow ? "Show Names" : "Show Only Icons", systemImage: "sidebar.left") { withAnimation(.snappy(duration: 0.28)) { isNarrow.toggle() } }
+            Button(isNarrow ? "Show Names" : "Show Only Icons", systemImage: "sidebar.left") { gently(.snappy(duration: 0.28)) { isNarrow.toggle() } }
                 .help(isNarrow ? "Show the names of the pages" : "Show only the icons of the pages")
         }
     }
@@ -192,6 +195,9 @@ struct BannerStack: View {
             ProblemBanner()
             MeetingOfferBanner()
             MeetingEndBanner()
+            TrackNoticeBanner()
+            LoginItemBanner()
+            UpdateBanner()
             FinalisingBanner()
             BulkTranscriptionBanner()
             DeepTranscriptBanner()
@@ -232,7 +238,7 @@ struct Banner<Buttons: View>: View {
                 Image(systemName: symbol).foregroundStyle(tint).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(text).font(.system(size: 13, weight: .medium)).lineLimit(3).textSelection(.enabled)
+                Text(text).font(.sized(13, weight: .medium)).lineLimit(3).textSelection(.enabled)
                 if let detail { Text(detail).quiet().lineLimit(4) }
             }
             Spacer(minLength: Space.medium)

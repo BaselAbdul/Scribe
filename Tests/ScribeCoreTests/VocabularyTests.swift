@@ -180,7 +180,7 @@ struct VocabularyTests {
     @Test("Vocabulary survives a settings reload")
     @MainActor
     func persistsAcrossReload() {
-        let defaults = UserDefaults(suiteName: "scribe.vocab.\(UUID().uuidString)")!
+        let defaults = UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe.vocab.\(UUID().uuidString)")!
         let settings = Settings(defaults: defaults)
         settings.vocabulary.add(urduTerm, language: .urdu)
         settings.vocabulary.add("Kubernetes", language: .english)

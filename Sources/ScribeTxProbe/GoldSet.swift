@@ -13,7 +13,7 @@ enum GoldSet {
     static let clipSeconds = 45.0
     static let clipsPerStratum = 5
 
-    enum Stratum: String, Codable, CaseIterable { case english, hindustani, mixed, leak }
+    enum Stratum: String, Codable, CaseIterable { case english, hindustani, mixed, leak, fast, urdu, cafe, overlap, silence }
 
     struct Turn: Codable { var start, end: Double; var speaker: String; var text: String }
 
@@ -109,6 +109,8 @@ enum GoldSet {
             case .english: !leaks && hindustani < 0.1 && englishConfidence >= 0.7
             case .hindustani: !leaks && hindustani > 0.7
             case .mixed: !leaks && (0.25...0.7).contains(hindustani)
+            // Made by make-test-meetings, and never picked from real ones.
+            case .fast, .urdu, .cafe, .overlap, .silence: false
             }
         }
     }
@@ -360,8 +362,59 @@ enum GoldSet {
                   + percent(total.errorRate * words, words) + "   " + percent(Double(total.missing), words)
                   + "    " + percent(Double(total.invented), words) + "         " + percent(wrong, spoken))
         }
-        for stratum in Stratum.allCases { row(stratum.rawValue, finished.filter { $0.stratum == stratum }) }
-        row("all", finished)
+        for stratum in Stratum.allCases { row(stratum.rawValue, finished.filter { $0.stratum == stratum && !$0.turns.isEmpty }) }
+        row("all", finished.filter { !$0.turns.isEmpty })
+        // Where nobody spoke, every word is one that nobody said.
+        for clip in finished where clip.turns.isEmpty {
+            let words = (heard[clip.clip] ?? []).map { $0.text.split(whereSeparator: \.isWhitespace).count }.reduce(0, +)
+            print(heard[clip.clip] == nil ? "\(clip.stratum.rawValue): not listened to" : "\(clip.stratum.rawValue): \(words) words in \(Int(clip.duration / 60)) minutes in which nobody spoke")
+        }
+    }
+
+    /// Makes a round of the ear test from two versions' readings of the same clips.
+    static func earRound(_ folder: URL, old: String, new: String, name: String) throws {
+        func read<T: Decodable>(_ type: T.Type, _ file: String) throws -> T { try JSONDecoder().decode(type, from: Data(contentsOf: folder.appendingPathComponent(file))) }
+        let clips = try read([Clip].self, "gold.json"), before = try read(Hypothesis.self, "heard-\(old).json"), after = try read(Hypothesis.self, "heard-\(new).json")
+        let pairs = clips.flatMap { clip in
+            EarTestPlan.stretches(old: (before[clip.clip] ?? []).map { ($0.start, $0.end, $0.text) }, new: (after[clip.clip] ?? []).map { ($0.start, $0.end, $0.text) }).enumerated().map { index, part in
+                EarPair(id: String(format: "%@-%03d", clip.clip, index), meeting: clip.sessionID.uuidString, audio: "../\(folder.lastPathComponent)/audio/\(clip.clip)-mixed.wav",
+                        start: part.start, end: part.end, old: part.old, new: part.new)
+            }
+        }
+        let ear = folder.deletingLastPathComponent().appendingPathComponent("ear")
+        try FileManager.default.createDirectory(at: ear, withIntermediateDirectories: true)
+        try write(EarRound(name: name, pairs: pairs), to: ear.appendingPathComponent("round.json"))
+        let questions = EarTest.open(ear)?.questions ?? []
+        print("\(pairs.count) stretches, \(questions.count) questions from \(Set(questions.map(\.pair.meeting)).count) meetings, \(questions.count(where: \.newIsFirst)) with the new one first")
+    }
+
+    /// The totals of the ear test, and nothing of what was said.
+    static func earResult(_ folder: URL) {
+        guard let test = EarTest.open(folder) else { print("There is no ear test here."); return }
+        let result = test.result
+        print(String(format: "%@: %d of %d answered, %d chose one. The new one %.0f%% (%.0f to %.0f%%), both wrong %.0f%%. Verdict: %@", test.round.name, test.answered, test.questions.count,
+                     result.decided, 100 * result.preferred, 100 * result.low, 100 * result.high, 100 * result.bothWrong, "\(result.verdict)"))
+    }
+
+    /// In which of the clips the live text would be made with the microphone turned down, and how
+    /// much of the sound of each side that touches.
+    static func echo(_ folder: URL) throws {
+        for clip in try JSONDecoder().decode([Clip].self, from: Data(contentsOf: folder.appendingPathComponent("gold.json"))) {
+            let at = folder.appendingPathComponent("library/\(clip.sessionID.uuidString)")
+            func side(_ name: String) throws -> [Float] { try read(at.appendingPathComponent(name + ".m4a"), from: 0, seconds: clip.duration).flatMap { [$0, $0, $0] } }
+            let near = try side("microphone"), far = try side("systemAudio"); var gate = EchoGate(), all: Float = 0, kept: Float = 0, closed = 0, steps = 0
+            let yours = clip.turns.filter { $0.speaker.lowercased() == "you" }
+            var yoursAll: Float = 0, yoursKept: Float = 0
+            for from in stride(from: 0, to: min(near.count, far.count) - 4799, by: 4800) {
+                let piece = Array(near[from..<from + 4800])
+                for (i, gain) in gate.gains(microphone: piece, call: Array(far[from..<from + 4800])).enumerated() {
+                    let energy = piece[i * 960..<(i + 1) * 960].reduce(0) { $0 + $1 * $1 }, now = Double(from + i * 960) / 48_000
+                    all += energy; kept += gain * gain * energy; steps += 1; closed += gain < 1 ? 1 : 0
+                    if yours.contains(where: { now > $0.start + 0.1 && now < $0.end - 0.1 }) { yoursAll += energy; yoursKept += gain * gain * energy }
+                }
+            }
+            print("\(clip.stratum.rawValue.padding(toLength: 12, withPad: " ", startingAt: 0)) " + String(format: "closed %3.0f%% of the time, keeps %3.0f%% of the microphone, %3.0f%% of you", 100 * Double(closed) / Double(max(1, steps)), 100 * kept / max(all, 1e-9), 100 * yoursKept / max(yoursAll, 1e-9)))
+        }
     }
 
     // MARK: Files
@@ -401,7 +454,7 @@ enum GoldSet {
     }
 
     /// One stretch of a file as 16 kHz mono, without decoding the rest.
-    private static func read(_ url: URL, from start: Double, seconds: Double) throws -> [Float] {
+    static func read(_ url: URL, from start: Double, seconds: Double) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
         let rate = file.processingFormat.sampleRate
         // Labels are rounded, and a request past the end is an empty answer.

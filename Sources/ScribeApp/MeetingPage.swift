@@ -21,6 +21,8 @@ struct MeetingPage: View {
     @State private var isReviewing = false
     @State private var target: TimeInterval?
     @State private var moments: [UnclearMoment] = []
+    @State private var guesses: [String: NameSuggestion] = [:]
+    @State private var notes: [Note] = []
     @Environment(\.isTight) private var isTight
     private var margin: CGFloat { isTight ? Space.large : Space.wide }
 
@@ -54,10 +56,12 @@ struct MeetingPage: View {
             TextField("Name", text: $newName)
             Button("Save Name") { assistant.name(person, newName, in: session.id) }
             Button("Cancel", role: .cancel) {}
-        } message: { person in Text("The name is used for everything \(person.displayName) said in this meeting.") }
+        } message: { person in Text("\(guesses[person.id].map { $0.reason + " " } ?? "")The name is used for everything \(person.displayName) said in this meeting.") }
         .sheet(isPresented: $isReviewing) { ReviewSheet(session: session) }
         .task(id: momentsKey) {
             moments = insights == nil ? [] : assistant.moments(in: session)
+            guesses = assistant.guesses(in: session)
+            notes = NoteBook.load(from: engine.store.directory(for: session.id)).notes
             assistant.putIntoEnglish(first: session.id)
             assistant.looked(.meetingRead)
         }
@@ -77,8 +81,11 @@ struct MeetingPage: View {
                 Button("Play", systemImage: "play.fill") { assistant.player.play(from: 0, of: session, in: engine.store, isRecording: engine.state.isActive) }
                     .fixedSize().disabled(engine.state.isActive || session.tracks.isEmpty)
                     .help(engine.state.isActive ? "Stop recording to listen, or the sound would be recorded too." : "Play this meeting")
-                ShareMenu(session: session)
-                Menu("More", systemImage: "ellipsis") { MeetingMenu(session: session) }.menuIndicator(.hidden).fixedSize()
+                // In a narrow window it is under More, where it always is as well.
+                if !isTight { Button("Ask", systemImage: "questionmark.bubble") { assistant.askAbout(session.id) }.fixedSize().disabled(session.transcript.isEmpty).help("Ask something about this meeting") }
+                // Everybody knows these two by their symbols.
+                ShareMenu(session: session).environment(\.isTight, true)
+                Menu { MeetingMenu(session: session) } label: { Image(systemName: "ellipsis").frame(width: 16, height: 16) }.menuStyle(.button).buttonStyle(.bordered).menuIndicator(.hidden).help("More for this meeting").accessibilityLabel("More for this meeting").fixedSize()
             }
             .controlSize(.large).labelStyle(.roomy)
         }
@@ -87,22 +94,30 @@ struct MeetingPage: View {
     private func peopleRow(_ people: [SessionPerson]) -> some View {
         FlowLayout(spacing: 6) {
             ForEach(people) { person in
-                Button {
-                    newName = person.name ?? assistant.guess(person, in: session.id) ?? ""
-                    naming = person
-                } label: {
-                    HStack(spacing: 5) {
-                        PersonMark(person)
-                        Text(person.displayName)
-                        if person.name == nil && !person.isUser { Text(assistant.guess(person, in: session.id).map { "Is this \($0)?" } ?? "Name…").foregroundStyle(Palette.ink) }
+                let guess = person.name == nil && !person.isUser ? guesses[person.id] : nil
+                HStack(spacing: 5) {
+                    Button {
+                        newName = person.name ?? guess?.name ?? ""
+                        naming = person
+                    } label: {
+                        HStack(spacing: 5) {
+                            PersonMark(person)
+                            Text(person.displayName)
+                            if person.name == nil && !person.isUser { Text(guess.map { "Is this \($0.name)?" } ?? "Name…").foregroundStyle(Palette.ink) }
+                        }
+                        .frame(minHeight: 26).contentShape(Rectangle())
                     }
-                    .font(.system(size: 12)).padding(.horizontal, 10).frame(minHeight: 26)
-                    .background(Palette.page.opacity(0.8), in: Capsule())
-                    .overlay { Capsule().strokeBorder(Palette.line.opacity(0.10), lineWidth: 1) }
-                    .contentShape(Capsule())
+                    .buttonStyle(.plain).disabled(person.isUser)
+                    .help(person.isUser ? "This is you" : guess?.reason ?? "Say who this is")
+                    if let guess {
+                        Button("Yes, this is \(guess.name)", systemImage: "checkmark.circle.fill") { assistant.name(person, guess.name, in: session.id) }
+                            .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Palette.ink).frame(minWidth: 24, minHeight: 26).contentShape(Rectangle())
+                            .help("\(guess.reason) Press if that is right.")
+                    }
                 }
-                .buttonStyle(.plain).disabled(person.isUser)
-                .help(person.isUser ? "This is you" : "Say who this is")
+                .font(.sized(12)).padding(.horizontal, 10)
+                .background(Palette.page.opacity(0.8), in: Capsule())
+                .overlay { Capsule().strokeBorder(Palette.line.opacity(0.10), lineWidth: 1) }
             }
         }
     }
@@ -113,24 +128,28 @@ struct MeetingPage: View {
         let model = model
         // Lazy: a long meeting has dozens of findings, and only the first few are on the screen.
         return LazyVStack(alignment: .leading, spacing: Space.large) {
+            SampleBanner(session: session)
             stageCard(model)
             if !model.brief.isEmpty {
                 BriefCard(lines: model.brief, note: "Written on this Mac from \(insights?.insights.count ?? 0) findings, each checked against what was said. Play the line before you rely on it.",
                           coverage: model.coverage) { time in target = time; side = .transcript }
             }
+            if !notes.isEmpty { NotesCard(notes: notes, filled: insights?.notes, actions: assistant.actions(for: session)) }
             if !moments.isEmpty {
                 Banner(symbol: "ear.trianglebadge.exclamationmark", tint: Palette.ink, text: moments.count == 1 ? "One moment was not clear" : "\(moments.count) moments were not clear",
                        detail: "Listen, choose what was said, and the summary is put right.") {
-                    Button("Settle Them") { isReviewing = true }
+                    Button(moments.count == 1 ? "Settle It" : "Settle Them") { isReviewing = true }
                 }
                 .padding(.horizontal, -Space.large)
             }
+            if model.outline.count > 1 { OutlineCard(model.outline) { time in target = time; side = .transcript } }
             SecondOpinionCard(session: session)
             ForEach(model.sections) { InsightSection($0, actions: assistant.actions(for: session)) }
-            if !model.alsoDiscussed.isEmpty {
+            ForEach(model.folds) { FoldedSection($0, actions: assistant.actions(for: session)) }
+            if model.outline.isEmpty, !model.alsoDiscussed.isEmpty {
                 VStack(alignment: .leading, spacing: Space.small) {
                     Label("Also discussed", systemImage: "text.bubble").sectionTitle()
-                    ForEach(model.alsoDiscussed, id: \.self) { Text($0).font(.system(size: 14)) }
+                    ForEach(model.alsoDiscussed, id: \.self) { Text($0).font(.sized(14)) }
                     Text("Nothing was decided or promised about these.").quiet()
                 }
                 .card()
@@ -143,13 +162,13 @@ struct MeetingPage: View {
         case .ready: EmptyView()
         case .notRead:
             VStack(alignment: .leading, spacing: Space.large) {
-                Text(model.stage.sentence).font(.system(size: 14)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                Text(model.stage.sentence).font(.sized(14)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 Button("Read This Meeting") { assistant.understand(session.id) }.buttonStyle(.ink).controlSize(.large)
             }
             .card(isUnderstood: true, padding: Space.wide)
         case .noTranscript:
             VStack(alignment: .leading, spacing: Space.large) {
-                Text(model.stage.sentence).font(.system(size: 14))
+                Text(model.stage.sentence).font(.sized(14))
                 if !session.tracks.isEmpty {
                     Button("Write It Down") { Task { await engine.transcribeSession(session.id) } }.buttonStyle(.ink).controlSize(.large)
                         .disabled(engine.state != .idle || engine.transcription.state != .idle)
@@ -159,7 +178,7 @@ struct MeetingPage: View {
         case .reading(let fraction, let label):
             VStack(alignment: .leading, spacing: Space.medium) {
                 HStack {
-                    Text(label).font(.system(size: 14, weight: .medium))
+                    Text(label).font(.sized(14, weight: .medium))
                     Spacer()
                     Text(fraction.formatted(.percent.precision(.fractionLength(0)))).quiet().monospacedDigit()
                     Button("Stop") { assistant.stopReading(session.id) }
@@ -169,15 +188,21 @@ struct MeetingPage: View {
             }
             .card(isUnderstood: true, isWorking: true)
         case .waiting:
-            HStack { Label(model.stage.sentence, systemImage: "clock"); Spacer(); Button("Cancel") { assistant.stopReading(session.id) } }.font(.system(size: 14)).card()
+            HStack { Label(model.stage.sentence, systemImage: "clock"); Spacer(); Button("Cancel") { assistant.stopReading(session.id) } }.font(.sized(14)).card()
         case .failed(let why):
             VStack(alignment: .leading, spacing: Space.medium) {
-                Label(why, systemImage: "exclamationmark.circle").font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                Label(why, systemImage: "exclamationmark.circle").font(.sized(14)).fixedSize(horizontal: false, vertical: true)
                 Button("Try Again") { assistant.understand(session.id) }
             }
             .card()
+        case .unproven:
+            VStack(alignment: .leading, spacing: Space.medium) {
+                Label(model.stage.sentence, systemImage: "questionmark.circle").font(.sized(14)).fixedSize(horizontal: false, vertical: true)
+                Button("Look Again") { assistant.understand(session.id) }
+            }
+            .card()
         case .outOfDate:
-            HStack { Label(model.stage.sentence, systemImage: "arrow.triangle.2.circlepath"); Spacer(); Button("Read It Again") { assistant.understand(session.id) } }.font(.system(size: 14)).card()
+            HStack { Label(model.stage.sentence, systemImage: "arrow.triangle.2.circlepath"); Spacer(); Button("Read It Again") { assistant.understand(session.id) } }.font(.sized(14)).card()
         }
     }
 }
@@ -208,11 +233,11 @@ struct ShareSheet: View {
     @State private var pasting: InsightAuthor?
 
     private var found: MeetingInsights? { assistant.insights[session.id].flatMap { $0.insights.contains { !$0.isDismissed } ? $0 : nil } }
-    private var findings: [String] { (found?.insights ?? []).filter { !$0.isDismissed }.map { "\($0.kind.rawValue): \($0.text)" } }
+    private var findings: [String] { (found?.insights ?? []).filter { !$0.isDismissed && $0.isProminent }.map { "\($0.kind.rawValue): \($0.text)" } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.large) {
-            Text("Share this meeting").font(.system(size: 22, weight: .semibold, design: .serif))
+            Text("Share this meeting").font(.sized(22, weight: .semibold, design: .serif))
             VStack(spacing: 0) {
                 row("envelope", "Follow up", "A message to everyone who was there, for you to change and send.") {
                     Button("Write…") {
@@ -252,9 +277,9 @@ struct ShareSheet: View {
 
     private func row(_ symbol: String, _ title: String, _ detail: String, @ViewBuilder _ control: () -> some View) -> some View {
         HStack(spacing: Space.medium) {
-            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(Palette.quiet).frame(width: 26).accessibilityHidden(true)
+            Image(systemName: symbol).font(.sized(17)).foregroundStyle(Palette.quiet).frame(width: 26).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 14, weight: .medium))
+                Text(title).font(.sized(14, weight: .medium))
                 Text(detail).quiet().fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Space.medium)
@@ -273,8 +298,8 @@ struct FollowUpSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.large) {
-            Text("Follow up").font(.system(size: 22, weight: .semibold, design: .serif))
-            TextEditor(text: $text).font(.system(size: 14)).lineSpacing(4).scrollContentBackground(.hidden).padding(Space.medium)
+            Text("Follow up").font(.sized(22, weight: .semibold, design: .serif))
+            TextEditor(text: $text).font(.sized(14)).lineSpacing(4).scrollContentBackground(.hidden).padding(Space.medium)
                 .background(Palette.page, in: RoundedRectangle(cornerRadius: Radius.inner))
             Text("Nothing is sent from here. Copy it, or open it in Mail and send it yourself.").quiet()
             HStack {
@@ -308,14 +333,14 @@ struct PlayerBar: View {
             if player.playing?.session == session.id {
                 HStack(spacing: Space.medium) {
                     Button(player.isPaused ? "Play" : "Pause", systemImage: player.isPaused ? "play.fill" : "pause.fill") { player.togglePause() }
-                        .labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 15)).frame(width: 28, height: 28).contentShape(Rectangle())
+                        .labelStyle(.iconOnly).buttonStyle(.plain).font(.sized(15)).frame(width: 28, height: 28).contentShape(Rectangle())
                         .keyboardShortcut(.space, modifiers: []).help(player.isPaused ? "Play" : "Pause")
-                    Text(formatDuration(drag ?? player.position)).font(.system(size: 12, weight: .medium)).monospacedDigit().frame(width: 52, alignment: .trailing)
+                    Text(formatDuration(drag ?? player.position)).font(.sized(12, weight: .medium)).monospacedDigit().frame(width: 52, alignment: .trailing)
                     Slider(value: Binding(get: { drag ?? player.position }, set: { drag = $0 }), in: 0...max(1, session.duration)) { isDragging in
                         if !isDragging, let time = drag { player.seek(to: time); drag = nil }
                     }
                     .controlSize(.small).frame(minWidth: 60, idealWidth: 240, maxWidth: 240).accessibilityLabel("Position")
-                    Text(formatDuration(session.duration)).font(.system(size: 12)).monospacedDigit().foregroundStyle(Palette.quiet)
+                    Text(formatDuration(session.duration)).font(.sized(12)).monospacedDigit().foregroundStyle(Palette.quiet)
                     Button("Stop", systemImage: "xmark") { player.stop() }.labelStyle(.iconOnly).buttonStyle(.plain).frame(width: 28, height: 28).contentShape(Rectangle()).help("Stop")
                 }
                 .padding(.horizontal, Space.medium).padding(.vertical, 6)
@@ -324,7 +349,7 @@ struct PlayerBar: View {
             }
             if let problem = player.problem {
                 HStack(spacing: Space.medium) {
-                    Label(problem, systemImage: "speaker.slash").font(.system(size: 13))
+                    Label(problem, systemImage: "speaker.slash").font(.sized(13))
                     Button("OK") { player.dismissProblem() }
                 }
                 .padding(.horizontal, Space.large).padding(.vertical, Space.small).floatingGlass()

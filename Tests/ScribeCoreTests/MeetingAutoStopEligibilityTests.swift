@@ -17,7 +17,7 @@ struct MeetingAutoStopEligibilityTests {
 
     @MainActor
     private func makeSettings() -> Settings {
-        Settings(defaults: UserDefaults(suiteName: "scribe-test-\(UUID().uuidString)")!)
+        Settings(defaults: UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe-test-\(UUID().uuidString)")!)
     }
 
     private let zoom = MeetingApp(bundleIdentifier: "us.zoom.xos", name: "Zoom")
@@ -84,7 +84,7 @@ struct MeetingAutoStopEligibilityTests {
     // MARK: The settings that drive it
 
     @Test @MainActor func theCountdownDefaultsToAMinuteAndPersists() {
-        let defaults = UserDefaults(suiteName: "scribe-test-\(UUID().uuidString)")!
+        let defaults = UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe-test-\(UUID().uuidString)")!
         let settings = Settings(defaults: defaults)
         #expect(settings.meetingAutoStopCountdown == 60)
         #expect(settings.meetingAutoStop == .ask)
@@ -96,7 +96,7 @@ struct MeetingAutoStopEligibilityTests {
     /// The grace and the countdown are independent. Conflating them would mean
     /// you could not be both more certain and more forgiving.
     @Test @MainActor func theGraceAndTheCountdownAreSeparate() {
-        let defaults = UserDefaults(suiteName: "scribe-test-\(UUID().uuidString)")!
+        let defaults = UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe-test-\(UUID().uuidString)")!
         let settings = Settings(defaults: defaults)
         settings.meetingAutoStopGrace = 300
         settings.meetingAutoStopCountdown = 30

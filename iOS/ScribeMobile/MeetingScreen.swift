@@ -25,6 +25,7 @@ struct MeetingScreen: View {
     }
 
     private var insights: MeetingInsights? { library.insights[session.id] }
+    @State private var notes: [Note] = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,6 +41,16 @@ struct MeetingScreen: View {
         .safeAreaInset(edge: .bottom) { PlayerCapsule(session: session) }
         // The summary has the name as its headline.
         .navigationTitle(side == .summary ? "" : session.title).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let url = engine.store.playbackURL(for: session) {
+                    let isPlaying = library.player.playingID == session.id && !library.player.isPaused
+                    Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") { library.player.toggle(url: url, id: session.id) }.disabled(engine.state != .idle)
+                }
+                ShareMenu(session: session, insights: insights)
+            }
+        }
+        .task(id: insights?.notes?.count) { notes = NoteBook.load(from: engine.store.directory(for: session.id)).notes }
         .onDisappear { if library.player.playingID == session.id { library.player.stop() } }
     }
 
@@ -58,10 +69,14 @@ struct MeetingScreen: View {
                 if let undo = library.undo {
                     HStack { Text(undo.label); Spacer(); Button("Undo") { undo.action() }; Button("Dismiss") { library.dismissUndo() } }.font(.subheadline).card(padding: Space.medium)
                 }
-                if insights == nil { waiting } else {
-                    BriefCard(lines: model.brief, note: "Written by your Mac from \(insights?.insights.count ?? 0) findings, each checked against what was said. Play the line before you rely on it.", coverage: model.coverage)
+                if insights == nil { waiting; notesCard } else {
+                    if case .unproven = model.stage { Label(model.stage.sentence, systemImage: "questionmark.circle").frame(maxWidth: .infinity, alignment: .leading).card() }
+                    if !model.brief.isEmpty { BriefCard(lines: model.brief, note: "Written by your Mac from \(insights?.insights.count ?? 0) findings, each checked against what was said. Play the line before you rely on it.", coverage: model.coverage) }
+                    notesCard
+                    if model.outline.count > 1 { OutlineCard(model.outline) }
                     ForEach(model.sections) { InsightSection($0, actions: library.actions(for: session)) }
-                    if !model.alsoDiscussed.isEmpty {
+                    ForEach(model.folds) { FoldedSection($0, actions: library.actions(for: session)) }
+                    if model.outline.isEmpty, !model.alsoDiscussed.isEmpty {
                         VStack(alignment: .leading, spacing: Space.small) {
                             Label("Also discussed", systemImage: "text.bubble").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.quiet)
                             ForEach(model.alsoDiscussed, id: \.self) { Text($0) }
@@ -74,6 +89,10 @@ struct MeetingScreen: View {
             .padding(.horizontal, Space.card).padding(.vertical, Space.medium)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    @ViewBuilder private var notesCard: some View {
+        if !notes.isEmpty { NotesCard(notes: notes, filled: insights?.notes, actions: library.actions(for: session)) }
     }
 
     @ViewBuilder private var waiting: some View {
@@ -100,14 +119,14 @@ struct MeetingScreen: View {
         let blocks = TranscriptBlock.make(session)
         return ScrollView {
             if blocks.isEmpty {
-                ContentUnavailableView("Nothing Written Down Yet", systemImage: "text.badge.xmark", description: Text("Your Mac does this when it has the recording. To do it on this iPhone, choose Details, then Transcribe."))
+                ContentUnavailableView("Nothing Written Down Yet", systemImage: "text.badge.xmark", description: Text("Your Mac does this when it has the recording. To do it on this iPhone, choose Details, then Write It Down."))
             } else {
                 LazyVStack(alignment: .leading, spacing: Space.wide) {
                     ForEach(blocks) { block in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: Space.small) {
                                 if block.screen != nil { Image(systemName: "text.viewfinder") } else { if let person = block.person { PersonMark(person, size: 10) } else { Circle().fill(Palette.silver).frame(width: 9, height: 9) } }
-                                Text(block.speaker).font(.subheadline.weight(.semibold))
+                                if !block.speaker.isEmpty { Text(block.speaker).font(.subheadline.weight(.semibold)) }
                                 Text(formatDuration(block.start)).font(.subheadline).monospacedDigit().foregroundStyle(Palette.quiet)
                             }
                             .accessibilityElement(children: .combine)
@@ -120,6 +139,8 @@ struct MeetingScreen: View {
                                         .background(isHeard(line) ? Palette.ink.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8))
                                         .contentShape(Rectangle())
                                 }
+                                // The mark of what is playing reaches out a little. The words stay in line with the name.
+                                .padding(.horizontal, -6)
                                 .buttonStyle(.plain).accessibilityHint("Plays from here")
                             }
                         }
@@ -138,6 +159,42 @@ struct MeetingScreen: View {
     private func play(_ line: TranscriptSegment) {
         guard engine.state == .idle, let url = engine.store.playbackURL(for: session) else { return }
         library.player.play(url: url, id: session.id, from: max(0, line.startMediaTime - 0.3))
+    }
+}
+
+/// Everything that can be sent from a meeting, in one place.
+struct ShareMenu: View {
+    var session: Session
+    var insights: MeetingInsights?
+    @Environment(RecordingEngine.self) private var engine
+    @Environment(HandoffPresenter.self) private var handoff
+
+    private var summary: String? {
+        guard let insights else { return nil }
+        let model = MeetingPageModel.make(session: session, insights: insights, stage: nil)
+        var lines = [session.title, session.createdAt.formatted(date: .long, time: .shortened), ""] + model.brief.map(\.text)
+        for section in model.sections { lines += ["", section.title] + section.rows.map { row in "- " + row.insight.text + (row.owner.map { " (\($0))" } ?? "") } }
+        return lines.joined(separator: "\n")
+    }
+
+    private var words: String {
+        TranscriptBlock.make(session).filter { $0.screen == nil }.map { block in (block.speaker.isEmpty ? "" : block.speaker + ": ") + block.lines.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.joined(separator: " ") }.joined(separator: "\n\n")
+    }
+
+    var body: some View {
+        Menu("Share", systemImage: "square.and.arrow.up") {
+            if let summary { ShareLink(item: summary) { Label("Summary", systemImage: "sparkles") } }
+            if !session.transcript.isEmpty { ShareLink(item: words) { Label("What Was Said", systemImage: "text.alignleft") } }
+            if let url = engine.store.playbackURL(for: session) { ShareLink(item: url) { Label("Sound", systemImage: "waveform") } }
+            if handoff.isAvailable, !session.transcript.isEmpty {
+                Section("Ask Claude or ChatGPT") {
+                    ForEach(HandoffPresenter.offeredKinds(hasScreenText: HandoffPresenter.hasScreenText(session)).prefix(4), id: \.self) { kind in
+                        Button(kind.title, systemImage: kind.symbolName) { handoff.begin(HandoffPrompt(kind), for: session) }
+                    }
+                    Button("Something Else\u{2026}", systemImage: "square.and.pencil") { handoff.beginCustom(for: session) }
+                }
+            }
+        }
     }
 }
 

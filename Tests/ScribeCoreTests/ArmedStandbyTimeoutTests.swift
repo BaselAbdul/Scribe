@@ -92,7 +92,7 @@ struct ArmedStandbyTimeoutSettingsTests {
 
     @MainActor
     private func makeDefaults() -> UserDefaults {
-        UserDefaults(suiteName: "scribe.standby.\(UUID().uuidString)")!
+        UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe.standby.\(UUID().uuidString)")!
     }
 
     @MainActor

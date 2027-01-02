@@ -4,96 +4,6 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The ChatGPT hand-off on a recording's screen.
-///
-/// Everything goes through the system share sheet rather than through a
-/// ChatGPT-specific URL. That is a deliberate choice and not a limitation: the
-/// ChatGPT app registers a share extension, so a shared string or file reaches
-/// it and opens a new conversation, and routing through the share sheet means
-/// the same button also works for Notes, Mail, Messages, or whatever the user
-/// would rather do with a transcript. Hardcoding one destination would take
-/// that away for no gain.
-///
-/// A long transcript goes as a `.txt` attachment rather than as inline text.
-/// The share sheet carries a file natively, ChatGPT reads attached text files,
-/// and pasting forty thousand characters into a composer on a phone is
-/// miserable. Nothing is ever shortened either way.
-struct ChatGPTHandoffSection: View {
-
-    let session: Session
-
-    @Environment(Settings.self) private var settings
-    /// The flow and every sheet it puts up live in `HandoffPresenter`, one per
-    /// app. This view is now the buttons and nothing else, so that a hand-off
-    /// started here and one started from the record screen cannot both try to
-    /// present at the same time.
-    @Environment(HandoffPresenter.self) private var presenter
-
-    private var hasTranscript: Bool { !session.transcript.isEmpty }
-
-    var body: some View {
-        Section {
-            if !settings.chatGPTHandoffEnabled {
-                Text("Switched off in Settings.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            } else if !hasTranscript {
-                Text("Transcribe this recording first.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(HandoffPresenter.offeredKinds(
-                    hasScreenText: HandoffPresenter.hasScreenText(session)), id: \.self) { kind in
-                    Button {
-                        presenter.begin(HandoffPrompt(kind), for: session)
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(kind.title)
-                                Text(kind.subtitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: kind.symbolName)
-                        }
-                    }
-                    .disabled(presenter.isPreparing)
-                }
-
-                if !settings.customPrompts.isEmpty {
-                    Menu {
-                        ForEach(settings.customPrompts) { prompt in
-                            Button(prompt.name) {
-                                presenter.begin(HandoffPrompt(prompt), for: session)
-                            }
-                        }
-                    } label: {
-                        Label("Saved Prompts", systemImage: "bookmark")
-                    }
-                    .disabled(presenter.isPreparing)
-                }
-
-                Button {
-                    presenter.beginCustom(for: session)
-                } label: {
-                    Label("Custom Prompt…", systemImage: "square.and.pencil")
-                }
-                .disabled(presenter.isPreparing)
-            }
-        } header: {
-            Text("Ask ChatGPT")
-        } footer: {
-            // The privacy line is on the screen with the button, not only in
-            // Settings. This is the one thing in Scribe that sends anything
-            // anywhere.
-            Text("Opens the share sheet with the prompt and this transcript. Pick "
-                 + "ChatGPT to start a conversation. The transcript text leaves your "
-                 + "iPhone; the audio never does.")
-        }
-    }
-}
-
 // MARK: - Record screen
 
 /// The hand-off on the record screen, for the recording just finished.
@@ -138,7 +48,7 @@ struct RecordScreenHandoff: View {
                 Button {
                     presenter.beginCustom(for: session)
                 } label: {
-                    Label("Custom Prompt…", systemImage: "square.and.pencil")
+                    Label("Something Else…", systemImage: "square.and.pencil")
                 }
             } label: {
                 HStack(spacing: 8) {
@@ -147,7 +57,7 @@ struct RecordScreenHandoff: View {
                     } else {
                         Image(systemName: "bubble.left.and.text.bubble.right")
                     }
-                    Text(presenter.isPreparing ? "Preparing…" : "Ask ChatGPT")
+                    Text(presenter.isPreparing ? "Preparing…" : "Ask Claude or ChatGPT")
                         .fontWeight(.medium)
                 }
                 .frame(maxWidth: .infinity)
@@ -195,19 +105,14 @@ struct MobileHandoffConfirmation: View {
     @State private var dontAskAgain = false
 
     private static let paragraphs = [
-        "Until now, nothing in Scribe has left this iPhone. Recording, "
-        + "transcription and storage all happen on the device.",
-        "Sharing to ChatGPT is different. The text of this transcript will be sent "
-        + "to OpenAI through your own ChatGPT account, and is subject to their terms "
-        + "and to whatever training settings your account has.",
+        "Until now, nothing of this meeting has gone to anybody but your own Mac.",
+        "This is different. What was said goes to the app you pick, through your own account there, and under its terms.",
     ]
 
     private static let bullets = [
-        "The audio is never sent — only the transcript text.",
-        "Nothing is sent automatically. You choose the action, you pick ChatGPT in "
-        + "the share sheet, and you press send in ChatGPT.",
-        "Scribe has no OpenAI API key and makes no network requests of its own.",
-        "You can switch this off entirely in Settings.",
+        "Only the words are sent, and never the sound.",
+        "Nothing is sent by itself. You pick Claude or ChatGPT, and you press send there.",
+        "You can switch this off in Settings.",
     ]
 
     var body: some View {
@@ -218,7 +123,7 @@ struct MobileHandoffConfirmation: View {
                         Image(systemName: "hand.raised.fill")
                             .font(.title)
                             .foregroundStyle(Palette.ink)
-                        Text("This sends your transcript to OpenAI")
+                        Text("This sends what was said to Claude or ChatGPT")
                             .font(.headline)
                     }
 
@@ -286,7 +191,7 @@ struct MobileCustomPromptSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("What should ChatGPT do with this transcript?",
+                    TextField("What do you want to know about this meeting?",
                               text: $text, axis: .vertical)
                         .lineLimit(4...10)
                 } footer: {
@@ -304,7 +209,7 @@ struct MobileCustomPromptSheet: View {
                     }
                 }
             }
-            .navigationTitle("Custom Prompt")
+            .navigationTitle("Your Question")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -351,19 +256,16 @@ struct ChatGPTSettingsSection: View {
     @State private var isAskingConsent = false
 
     private static let footer =
-        "Everything else in Scribe is local. A hand-off sends the text of one "
-        + "transcript to OpenAI through your own ChatGPT account, and only when you "
-        + "choose an action on a recording. The audio is never sent, and Scribe has "
-        + "no API key of its own. Turning this off removes the button."
+        "What was said goes to Claude or ChatGPT only when you choose it in a meeting, for that one meeting. The sound is never sent."
 
     var body: some View {
         @Bindable var settings = settings
 
         return Section {
-            Toggle("Offer ChatGPT hand-off", isOn: $settings.chatGPTHandoffEnabled)
+            Toggle("Offer Claude and ChatGPT", isOn: $settings.chatGPTHandoffEnabled)
 
             if settings.chatGPTHandoffEnabled {
-                Toggle("Prepare a hand-off automatically",
+                Toggle("Offer it after each recording",
                        isOn: Binding(get: { settings.automaticChatGPTHandoff },
                                      set: { wantsOn in
                                          // Turning this on is the sensible moment
@@ -382,44 +284,36 @@ struct ChatGPTSettingsSection: View {
                     // The wording is the feature. "Automatically shares" would be
                     // a lie in the only direction that matters, and a user who
                     // believed it would stop checking that anything was sent.
-                    Text("When a recording finishes transcribing, Scribe opens the "
-                         + "share sheet with a combined summary, takeaways and notes "
-                         + "prompt. It never sends anything — you still pick ChatGPT "
-                         + "and press send. If Scribe is in the background when the "
-                         + "transcript lands, the hand-off waits until you open it "
-                         + "again.")
+                    Text("When a recording has been written down, the list of apps opens with a question ready. You still pick the app and press send.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
 
             if settings.chatGPTPrivacyAcknowledged {
-                Button("Show the privacy notice again") {
+                Button("Ask Me Again Before Sending") {
                     settings.chatGPTPrivacyAcknowledged = false
                 }
             }
 
             if !settings.customPrompts.isEmpty {
-                NavigationLink("Saved prompts") {
+                NavigationLink("Questions You Kept") {
                     SavedPromptsList()
                 }
             }
         } header: {
-            Text("ChatGPT")
+            Text("Claude and ChatGPT")
         } footer: {
             Text(Self.footer)
         }
-        .alert("Send transcripts to OpenAI?", isPresented: $isAskingConsent) {
+        .alert("Offer it after each recording?", isPresented: $isAskingConsent) {
             Button("Cancel", role: .cancel) { }
             Button("Turn on") {
                 settings.chatGPTPrivacyAcknowledged = true
                 settings.automaticChatGPTHandoff = true
             }
         } message: {
-            Text("Preparing a hand-off after every recording means the text of every "
-                 + "transcript is put in front of your ChatGPT account. The audio is "
-                 + "never sent, nothing is sent without you pressing send, and you can "
-                 + "turn this off again at any time.")
+            Text("What was said in every recording is then put in front of the app you pick. Nothing is sent until you press send there.")
         }
     }
 }
@@ -457,15 +351,15 @@ struct SavedPromptsList: View {
                 }
             }
         }
-        .navigationTitle("Saved prompts")
+        .navigationTitle("Questions You Kept")
         .overlay {
             if settings.customPrompts.isEmpty {
-                ContentUnavailableView("No saved prompts",
+                ContentUnavailableView("Nothing kept yet",
                                        systemImage: "bookmark",
-                                       description: Text("Prompts you keep appear here."))
+                                       description: Text("A question you use often can be kept here."))
             }
         }
-        .alert("Rename prompt", isPresented: Binding(
+        .alert("Rename", isPresented: Binding(
             get: { renaming != nil },
             set: { if !$0 { renaming = nil } }
         )) {

@@ -1,6 +1,7 @@
 import AppKit
 import ScribeAudio
 import ScribeCore
+import ScribeUI
 import SwiftUI
 
 /// Which apps count as a meeting, and what Scribe does about it.
@@ -19,6 +20,19 @@ struct MeetingDetectionSettings: View {
 
     @Environment(RecordingEngine.self) private var engine
     @State private var liveSuggestions: [String] = []
+    /// What is to be recorded by itself, until the user has read what that means.
+    @State private var confirming: Target?
+    private enum Target: Identifiable { case all, app(String); var id: String { switch self { case .all: "all"; case .app(let id): id } } }
+    @AppStorage("knowsRecordingByItself") private var knows = false
+
+    private func choose(_ response: MeetingDetection.Response?, for target: Target) {
+        if response == .automatic, !knows { confirming = target; return }
+        switch target {
+        case .all: settings.meetingDetection = response ?? .ask
+        case .app(let id): if let index = settings.meetingApps.firstIndex(where: { $0.bundleIdentifier == id }) { settings.meetingApps[index].response = response }
+        }
+        engine.refreshMeetingDetection()
+    }
 
     // Qualified: SwiftUI vends a `Settings` scene type of its own, and an
     // unqualified reference here is ambiguous.
@@ -26,11 +40,11 @@ struct MeetingDetectionSettings: View {
 
     var body: some View {
         Form {
+            LoginItemSection()
             Section {
-                Picker("When a meeting app opens the microphone", selection: Binding(
+                Picker("When an app opens the microphone", selection: Binding(
                     get: { settings.meetingDetection },
-                    set: { settings.meetingDetection = $0
-                           engine.refreshMeetingDetection() }
+                    set: { choose($0, for: .all) }
                 )) {
                     ForEach(MeetingDetection.Response.allCases, id: \.self) { response in
                         Text(response.label).tag(response)
@@ -38,45 +52,34 @@ struct MeetingDetectionSettings: View {
                 }
                 .pickerStyle(.radioGroup)
             } header: {
-                Text("Detecting meetings")
+                Text("When a call begins")
             } footer: {
                 Text(explanation)
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             Section {
-                Toggle("Mute Scribe when the meeting app mutes",
+                Toggle("Mute me in Scribe too",
                        isOn: Binding(get: { settings.mirrorMeetingMute },
                                      set: { settings.mirrorMeetingMute = $0 }))
             } header: {
-                Text("Following the meeting's mute")
+                Text("When you mute yourself")
             } footer: {
                 // Says what it cannot do first. A user who reads this and turns
                 // it on knowing it will not work for Meet has been told the
                 // truth; one who turns it on expecting it to and finds their
                 // voice in the recording has been misled by their recorder,
                 // which is worse than the feature not existing.
-                Text("""
-                    Only works for apps that close the microphone when you mute, and \
-                    that is a minority of them. Measured on this Mac: a browser mutes by \
-                    keeping the microphone open and discarding the audio inside itself, \
-                    which nothing outside the browser can see — so this will not follow \
-                    Google Meet, and almost certainly not Teams either. Zoom's own app \
-                    does close the microphone, and this follows it.
-
-                    Wherever it cannot follow, the Mute Microphone button in the \
-                    recording bar always works. Muting in Scribe is never undone by a \
-                    meeting app, and system audio keeps recording throughout either way.
-                    """)
-                    .font(.caption)
+                Text("This works with Zoom. Most other apps, and every browser, keep the microphone open while you are muted, and nobody outside can tell. Use Mute in Scribe for those.")
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             Section {
-                Picker("When the meeting app leaves the call", selection: Binding(
+                Picker("When the app leaves the call", selection: Binding(
                     get: { settings.meetingAutoStop },
                     set: { settings.meetingAutoStop = $0 }
                 )) {
@@ -87,7 +90,7 @@ struct MeetingDetectionSettings: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(response.label)
                             Text(response.detail)
-                                .font(.caption)
+                                .font(.sized(.caption))
                                 .foregroundStyle(.secondary)
                         }
                         .tag(response)
@@ -119,38 +122,18 @@ struct MeetingDetectionSettings: View {
                     }
                 }
             } header: {
-                Text("Stopping when the meeting ends")
+                Text("When a call ends")
             } footer: {
-                Text("""
-                    Scribe watches whether the conferencing app is still using the \
-                    microphone, and treats it leaving as the end of the call — but only \
-                    after it has stayed gone for the whole waiting period, so a dropped \
-                    connection or a headset being swapped does not end the recording.
-
-                    The two periods answer different questions. The first is how sure \
-                    Scribe has to be that the call is over; the second is how long you \
-                    get to say otherwise. If the call comes back during either, the \
-                    countdown is cancelled and nothing is stopped.
-
-                    This applies to any recording where one of the apps below was \
-                    genuinely using the microphone, whether Scribe started it or you \
-                    did. A recording with no meeting app in it is never stopped \
-                    automatically, because there is nothing to conclude anything from.
-
-                    A calendar event's end time never stops a recording. Meetings run \
-                    over, and the part people stayed late for is usually the part worth \
-                    keeping. While the scheduled slot is still running Scribe waits twice \
-                    as long before concluding anything.
-                    """)
-                    .font(.caption)
+                Text("The app has to stay away for the whole first wait, so a lost connection ends nothing. After that you have the second one to say no. If the call comes back, it all stops. A recording without one of these apps in it is never stopped, and neither is one that runs over its time in your calendar.")
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             Section {
                 if settings.meetingApps.isEmpty {
-                    Text("No apps are being watched, so nothing will be detected.")
-                        .font(.caption)
+                    Text("No app is on the list, so no call is noticed.")
+                        .font(.sized(.caption))
                         .foregroundStyle(.secondary)
                 }
                 ForEach(settings.meetingApps) { app in
@@ -158,10 +141,15 @@ struct MeetingDetectionSettings: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(app.name)
                             Text(app.bundleIdentifier)
-                                .font(.caption2)
+                                .font(.sized(.caption2))
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
+                        Picker("For \(app.name)", selection: Binding(get: { app.response }, set: { choose($0, for: .app(app.bundleIdentifier)) })) {
+                            Text("As above").tag(MeetingDetection.Response?.none)
+                            ForEach(MeetingDetection.Response.allCases, id: \.self) { Text($0.label).tag(MeetingDetection.Response?.some($0)) }
+                        }
+                        .labelsHidden().fixedSize().disabled(settings.meetingDetection == .off)
                         Button {
                             settings.removeMeetingApp(app.bundleIdentifier)
                         } label: {
@@ -181,7 +169,7 @@ struct MeetingDetectionSettings: View {
                 if !newSuggestions.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Using the microphone right now")
-                            .font(.caption.weight(.medium))
+                            .font(.sized(.caption).weight(.medium))
                         ForEach(newSuggestions, id: \.self) { identifier in
                             Button {
                                 settings.addMeetingApp(bundleIdentifier: identifier,
@@ -211,7 +199,7 @@ struct MeetingDetectionSettings: View {
                     }))
 
                 Text(calendarExplanation)
-                    .font(.caption)
+                    .font(.sized(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -223,26 +211,30 @@ struct MeetingDetectionSettings: View {
                     }
                 }
             } header: {
-                Text("Naming")
+                Text("Names")
             }
         }
         .formStyle(.grouped)
         .onAppear { liveSuggestions = MeetingMonitor.processesUsingMicrophone() }
+        .alert("Record by itself?", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), presenting: confirming) { target in
+            Button("Record by Itself") { knows = true; choose(.automatic, for: target) }
+            Button("Keep Asking Me", role: .cancel) {}
+        } message: { _ in
+            Text("Scribe will record as soon as a call begins, with five seconds to say no. Other people are in these calls. Tell them, because in many places they have to agree before you may record them.")
+        }
     }
 
     private var explanation: String {
         switch settings.meetingDetection {
         case .off:
-            return "Scribe is not watching what other apps do with the microphone."
+            return "Scribe does not look at what other apps do."
         case .ask:
-            return "Scribe watches for one of these apps opening the microphone and offers to "
-                + "record. It asks once per call, so declining will not bring it back during "
-                + "the same meeting. Nothing is recorded until you say so."
+            return "When one of the apps below opens the microphone, Scribe asks once. Nothing is recorded until you say so."
         case .automatic:
-            return "Scribe starts recording as soon as one of these apps opens the microphone. "
-                + "Bear in mind that these apps also open the microphone for things that are "
-                + "not meetings — a headset test, or a browser tab asking for permission — so "
-                + "this will sometimes record something you did not mean to keep."
+            return "Scribe records by itself when one of these apps opens the microphone. First it "
+                + "counts down from five, and you can say no. In a browser it waits another twenty "
+                + "seconds, because a page may only be testing the microphone. While it records, "
+                + "the menu bar shows it."
         }
     }
 
@@ -250,20 +242,15 @@ struct MeetingDetectionSettings: View {
     /// suggest what it already contains.
     private var calendarExplanation: String {
         guard settings.calendarNaming else {
-            return "Recordings are named after the date and time they were made."
+            return "A recording is named after what it was about, once Scribe has read it."
         }
         switch engine.calendarTitles.access {
         case .granted:
-            return "A new recording takes the name of the meeting it starts inside, or within "
-                + "ten minutes of. All-day events, meetings you declined, and blocks with no "
-                + "other attendees are skipped. Renaming a recording yourself is permanent — "
-                + "Scribe will not name over it."
+            return "A recording is named after the meeting in your calendar at that time. Without one, it is named after what it was about. A name that you give is never changed."
         case .denied:
-            return "Scribe does not have permission to read your calendar, so recordings keep "
-                + "their date-and-time names."
+            return "Scribe may not read your calendar. A recording is named after what it was about, once it has been read."
         case .restricted:
-            return "Calendar access is restricted on this Mac, so recordings keep their "
-                + "date-and-time names."
+            return "This Mac does not let apps read the calendar. A recording is named after what it was about, once it has been read."
         case .notDetermined:
             return "Scribe will ask for permission to read your calendar."
         }

@@ -490,9 +490,20 @@ public final class Settings {
 
     // MARK: Deep transcript
 
-    /// Whether a finished meeting is transcribed again, properly, once the
-    /// recording is over. macOS only, and off until it has been measured.
-    public var deepTranscript: DeepTranscriptMode = .off { didSet { persist() } }
+    /// Whether a finished meeting is listened to again, carefully, once the recording is
+    /// over. macOS only.
+    public var deepTranscript: DeepTranscriptMode {
+        get { deepTranscriptChoice ?? .automatic }
+        set { deepTranscriptChoice = newValue }
+    }
+
+    /// `nil` until the user has chosen. Up to 1.0.6 "off" was written into every settings
+    /// file, also for people who had never seen the switch, and so what is stored under the
+    /// old name says nothing.
+    private var deepTranscriptChoice: DeepTranscriptMode? { didSet { persist() } }
+
+    /// Names and terms the user has put right in a transcript, as they write them.
+    public var learnedWords: [String] = [] { didSet { persist() } }
 
     // MARK: Window state
 
@@ -716,10 +727,8 @@ public final class Settings {
         if let raw = defaults.string(forKey: "settingsPane"), !raw.isEmpty {
             settingsPane = raw
         }
-        if let raw = defaults.string(forKey: "deepTranscript"),
-           let mode = DeepTranscriptMode(rawValue: raw) {
-            deepTranscript = mode
-        }
+        deepTranscriptChoice = defaults.string(forKey: "improveAfterMeeting").flatMap(DeepTranscriptMode.init(rawValue:))
+        learnedWords = defaults.stringArray(forKey: "learnedWords") ?? []
         if let raw = defaults.string(forKey: "selectedPane"), !raw.isEmpty {
             selectedPane = PaneMigration.pane(for: raw)
         }
@@ -782,7 +791,8 @@ public final class Settings {
         defaults.set(meetingAutoStopCountdown, forKey: "meetingAutoStopCountdown")
         defaults.set(mirrorMeetingMute, forKey: "mirrorMeetingMute")
         defaults.set(appearance.rawValue, forKey: "appearance")
-        defaults.set(deepTranscript.rawValue, forKey: "deepTranscript")
+        if let deepTranscriptChoice { defaults.set(deepTranscriptChoice.rawValue, forKey: "improveAfterMeeting") } else { defaults.removeObject(forKey: "improveAfterMeeting") }
+        defaults.set(learnedWords, forKey: "learnedWords")
         defaults.set(selectedPane, forKey: "selectedPane")
         defaults.set(settingsPane, forKey: "settingsPane")
         // Removed rather than set to empty, so "no choice" and "chose the
@@ -874,14 +884,11 @@ public enum TranscriptionEngineChoice: String, Sendable, Codable, CaseIterable {
     public var explanation: String {
         switch self {
         case .dualRouted:
-            "Apple transcribes English as you speak and detects the language; "
-            + "whisper.cpp re-transcribes Urdu and Hindi in native script."
+            "Apple writes English as you speak. Whisper writes Urdu and Hindi a moment later."
         case .appleOnly:
-            "Fastest, but Urdu and Hindi come back in Latin letters — no Apple "
-            + "speech locale on this system can write Nastaliq or Devanagari."
+            "The quickest, and Urdu and Hindi are written in Roman letters."
         case .whisperOnly:
-            "Whisper writes every line, in English, Urdu and Hindi. You see a quick "
-            + "preview first, and Whisper's words replace it a moment later."
+            "Whisper writes every line, in English, Urdu and Hindi. You see a quick guess first, and Whisper's words a moment later."
         }
     }
 

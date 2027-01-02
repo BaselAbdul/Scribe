@@ -18,6 +18,8 @@ texts follow the tables.
 | Model | From | Licence |
 |---|---|---|
 | Whisper large-v3-turbo, small and tiny | [OpenAI](https://github.com/openai/whisper), converted by [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) | MIT, Copyright (c) 2022 OpenAI |
+| Tara, a Whisper large-v3 for Hindi and English in one sentence | [Trelis](https://huggingface.co/Trelis/tara), converted for whisper.cpp by `Scripts/convert-tara.py`, which says what was changed | Apache 2.0, Copyright Trelis; the model it was made from: MIT, Copyright (c) 2022 OpenAI |
+| EmbeddingGemma 2 | [Google](https://ai.google.dev/gemma), converted by [ggml-org](https://huggingface.co/ggml-org/embeddinggemma-2-GGUF) | Apache 2.0, Copyright Google LLC |
 | IndicConformer 600M | [AI4Bharat](https://github.com/AI4Bharat/IndicConformerASR), converted by [harikanth](https://huggingface.co/harikanth/indic-conformer-600m-multilingual-coreml) | MIT, (c) AI4Bharat |
 | Speaker diarization, Community-1 | [pyannote](https://huggingface.co/pyannote/speaker-diarization-community-1), WeSpeaker and BUT Speech@FIT, modified into Core ML by [Fluid Inference](https://huggingface.co/FluidInference/speaker-diarization-coreml) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | LocalVQE 1.3 | [LocalAI](https://huggingface.co/LocalAI-io/LocalVQE), converted by [Fluid Inference](https://huggingface.co/FluidInference/localvqe-coreml) | Apache 2.0 |

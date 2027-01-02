@@ -37,12 +37,12 @@ struct RecoveryBanner: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "arrow.counterclockwise.circle")
-                        .font(.title2)
+                        .font(.sized(.title2))
                         .foregroundStyle(Palette.ink)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(headline)
-                            .font(.headline)
+                            .font(.sized(.headline))
                         // `lineLimit`, and emphatically not
                         // `.fixedSize(horizontal: false, vertical: true)`.
                         //
@@ -71,7 +71,7 @@ struct RecoveryBanner: View {
                         // broke when a recording was interrupted and looked
                         // fine again whenever there was not.
                         Text("The sound is still on this Mac, in pieces. Recovering puts them back together.")
-                            .font(.caption)
+                            .font(.sized(.caption))
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
                     }
@@ -104,13 +104,13 @@ struct RecoveryBanner: View {
                 // different direction.
                 ForEach(engine.recoverableSessions.prefix(Self.listLimit)) { orphan in
                     Text(describe(orphan))
-                        .font(.system(size: 11))
+                        .font(.sized(11))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
                 if engine.recoverableSessions.count > Self.listLimit {
                     Text("· and \(engine.recoverableSessions.count - Self.listLimit) more")
-                        .font(.system(size: 11))
+                        .font(.sized(11))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -139,20 +139,20 @@ struct RecoveryBanner: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.title2)
+                        .font(.sized(.title2))
                         .foregroundStyle(Palette.ink)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(engine.unrecoverableSessions.count == 1
                              ? "A recording could not be recovered"
                              : "\(engine.unrecoverableSessions.count) recordings could not be recovered")
-                            .font(.headline)
+                            .font(.sized(.headline))
                         // Same `lineLimit` discipline as the offer above: an
                         // unbounded, vertically fixed string in this stack is
                         // what once grew the split view past the window.
                         Text("Their files have not been touched. Scribe will not ask about "
                              + "them again unless you choose to try once more.")
-                            .font(.caption)
+                            .font(.sized(.caption))
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
                     }
@@ -163,21 +163,21 @@ struct RecoveryBanner: View {
                 ForEach(engine.unrecoverableSessions.prefix(Self.listLimit)) { orphan in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(orphan.title)
-                            .font(.caption)
+                            .font(.sized(.caption))
                             .fontWeight(.medium)
                         if let failure = orphan.failure {
                             // The reason verbatim: what was attempted and why
                             // it failed, in the words SessionRecovery wrote for
                             // the user rather than a code.
                             Text(failure.reason)
-                                .font(.system(size: 11))
+                                .font(.sized(11))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(6)
                                 .textSelection(.enabled)
                             Text("\(failure.segmentCount) segment(s), "
                                  + "\(Format.bytes(failure.byteCount)) still on disk · tried "
                                  + Format.timestamp(failure.attemptedAt))
-                                .font(.system(size: 11))
+                                .font(.sized(11))
                                 .monospacedDigit()
                                 .foregroundStyle(.tertiary)
                         }
@@ -192,13 +192,13 @@ struct RecoveryBanner: View {
                                 .help("Delete this recording's files")
                         }
                         .controlSize(.small)
-                        .font(.system(size: 11))
+                        .font(.sized(11))
                     }
                     .padding(.vertical, 2)
                 }
                 if engine.unrecoverableSessions.count > Self.listLimit {
                     Text("· and \(engine.unrecoverableSessions.count - Self.listLimit) more")
-                        .font(.system(size: 11))
+                        .font(.sized(11))
                         .foregroundStyle(.secondary)
                 }
             }

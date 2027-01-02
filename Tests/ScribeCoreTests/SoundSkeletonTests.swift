@@ -11,6 +11,10 @@ struct SoundSkeletonTests {
     static let hindi = "मुझे एक ज़रूरी बात करनी है"
     static let roman = "mujhe ek zaroori baat karni hai"
 
+    /// Hindi writes both letters of a long sound, Urdu one of them: अच्छा, اچھا.
+    @Test("A doubled letter is one sound", arguments: [("उम्मीद", "امید"), ("मुद्दत", "مدت"), ("बच्चा", "بچہ"), ("मदद", "مدد"), ("अच्छा", "اچھا"), ("पत्थर", "پتھر"), ("मक्खी", "مکھی"), ("इकट्ठा", "اکٹھا")])
+    func doubled(hindi: String, urdu: String) { #expect(SoundSkeleton.wordKey(hindi) == SoundSkeleton.wordKey(urdu)) }
+
     @Test("One sentence has one skeleton in all three scripts", arguments: [urdu, hindi, roman])
     func sentenceMatchesAcrossScripts(text: String) {
         #expect(SoundSkeleton.make(text) == "mjkzrbtkrnh")

@@ -64,7 +64,7 @@ struct MeetingTranscript: View {
                 TextField("Find in this meeting", text: $find).textFieldStyle(.plain).frame(minWidth: 60, idealWidth: 150, maxWidth: 150)
                     .onSubmit { next(blocks, proxy) }
             }
-            .font(.system(size: 13))
+            .font(.sized(13))
         }
         .padding(.horizontal, Space.medium).padding(.vertical, 6).floatingGlass().padding(.top, Space.small)
         // The player takes this place while something is playing.
@@ -95,12 +95,12 @@ struct MeetingTranscript: View {
                 if block.screen != nil { Image(systemName: "text.viewfinder").foregroundStyle(Palette.quiet) } else {
                     if let person = block.person { PersonMark(person, size: 9) } else { Circle().fill(Palette.silver).frame(width: 8, height: 8) }
                 }
-                Text(block.speaker).font(.system(size: 12, weight: .semibold))
-                Text(formatDuration(block.start)).font(.system(size: 12)).monospacedDigit().foregroundStyle(Palette.quiet)
+                if !block.speaker.isEmpty { Text(block.speaker).font(.sized(12, weight: .semibold)) }
+                Text(formatDuration(block.start)).font(.sized(12)).monospacedDigit().foregroundStyle(Palette.quiet)
             }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             if let entry = block.screen {
-                Text(entry.text).font(.system(size: 12)).foregroundStyle(Palette.quiet).lineLimit(8).textSelection(.enabled)
+                Text(entry.text).font(.sized(12)).foregroundStyle(Palette.quiet).lineLimit(8).textSelection(.enabled)
                     .padding(Space.medium).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Palette.line.opacity(0.04), in: RoundedRectangle(cornerRadius: Radius.inner, style: .continuous))
             }
@@ -111,9 +111,9 @@ struct MeetingTranscript: View {
     private func lineView(_ line: TranscriptSegment) -> some View {
         let isHeard = assistant.player.playing?.session == session.id && line.startMediaTime <= assistant.player.position && assistant.player.position < line.endMediaTime
         return VStack(alignment: .leading, spacing: 2) {
-            ScriptText(text(line), size: 14, isUnclear: line.certainty == .unclear && writing == .original)
+            ScriptText(text(line), size: TextSize.points(14), isUnclear: line.certainty == .unclear && writing == .original)
             if line.certainty == .unclear {
-                Text("Not clear").font(.system(size: 11)).foregroundStyle(Palette.attention)
+                Text("Not clear").font(.sized(11)).foregroundStyle(Palette.attention)
             }
         }
         .frame(maxWidth: .infinity, alignment: TextScript.classify(text(line)).isRightToLeft ? .trailing : .leading)

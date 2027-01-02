@@ -93,7 +93,7 @@ struct RecordingsTab: View {
             .scrollContentBackground(.hidden).background { Wash() }
             .navigationTitle("Meetings")
             .onChange(of: open, initial: true) { _, id in if let id { path = [id]; open = nil } }
-            .searchable(text: $query, prompt: "Search transcripts")
+            .searchable(text: $query, prompt: "Find what was said")
             .environment(\.editMode, editModeBinding)
             .toolbar { selectionToolbar }
             // Standard iOS behaviour for a selection session, and here it is also
@@ -290,9 +290,7 @@ struct RecordingsTab: View {
                     }
                 } footer: {
                     let summary = engine.searchIndexSummary
-                    Text("\(hits.count) result\(hits.count == 1 ? "" : "s") across "
-                         + "\(summary.sessions) recording\(summary.sessions == 1 ? "" : "s"). "
-                         + "Only transcribed recordings can be searched.")
+                    Text("\(hits.count == 1 ? "1 place" : "\(hits.count) places"), in \(summary.sessions) \(summary.sessions == 1 ? "meeting that was" : "meetings that were") written down.")
                 }
             }
         }
@@ -489,43 +487,16 @@ struct RecordingDetails: View {
     var body: some View {
         ScrollViewReader { proxy in
         List {
-            Section {
-                if let url = audioURL {
-                    HStack(spacing: 16) {
-                        Button {
-                            player.toggle(url: url, id: session.id)
-                        } label: {
-                            Image(systemName: player.playingID == session.id
-                                  ? "pause.circle.fill" : "play.circle.fill")
-                                .font(.largeTitle)
-                        }
-                        .buttonStyle(.plain)
-                        VStack(alignment: .leading) {
-                            Text(formatDuration(session.duration)).monospacedDigit()
-                            Text(ByteCountFormatter.string(fromByteCount: session.totalByteCount,
-                                                           countStyle: .file))
-                                .font(.caption)
-                                .foregroundStyle(Palette.quiet)
-                        }
-                        Spacer()
-                        // Shares the audio file itself, not a copy Scribe made
-                        // somewhere else. The session folder is already visible
-                        // in Files because of UIFileSharingEnabled, so this is
-                        // the same bytes by a shorter route.
-                        ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
-                    }
-                } else {
-                    Text("This recording has no audio track.")
-                        .foregroundStyle(Palette.quiet)
-                }
-            }
-
             Section("Recording") {
+                // Playing it and sending it are at the top of every page of the meeting.
+                LabeledContent("Length", value: spokenLength(session.duration))
+                LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: session.totalByteCount, countStyle: .file))
+                if audioURL == nil { Text("There is no sound in this recording.").foregroundStyle(Palette.quiet) }
                 LabeledContent("Started",
                                value: session.createdAt.formatted(date: .abbreviated,
                                                                   time: .shortened))
                 if let profile = session.captureProfile {
-                    LabeledContent("Captured", value: profile.displayName)
+                    LabeledContent("Heard", value: profile.displayName)
                 }
                 if session.pauseCount > 0 {
                     LabeledContent("Pauses", value: "\(session.pauseCount)")
@@ -557,16 +528,14 @@ struct RecordingDetails: View {
                 } header: {
                     Text("Imported recording")
                 } footer: {
-                    Text((record.omissionSummary.map { $0 + " " } ?? "")
-                         + "The original is still on the Mac in iCloud Drive; importing "
-                         + "only read it.")
+                    Text((record.omissionSummary.map { $0 + " " } ?? "") + "The original is still on your Mac.")
                 }
             }
 
             Section {
                 if let progress = transcribeProgress {
                     ProgressView(value: progress) {
-                        Text("Transcribing…")
+                        Text("Writing it down")
                     }
                 } else {
                     Button {
@@ -583,7 +552,7 @@ struct RecordingDetails: View {
                             transcribe()
                         }
                     } label: {
-                        Label(session.transcript.isEmpty ? "Transcribe" : "Transcribe again",
+                        Label(session.transcript.isEmpty ? "Write It Down" : "Write It Down Again",
                               systemImage: "text.viewfinder")
                     }
                     .disabled(isTranscribing || engine.state != .idle)
@@ -592,13 +561,7 @@ struct RecordingDetails: View {
                 // recording, which is a platform limit rather than a choice:
                 // iOS refuses Metal to a backgrounded app, so a live pass could
                 // not survive the screen locking.
-                Text("Transcription runs while Scribe is open. Keep the screen on "
-                     + "until it finishes — iOS does not allow the GPU to be used "
-                     + "in the background."
-                     + (wouldReplaceAnImportedTranscript
-                        ? " This recording came from the Mac with a transcript already "
-                          + "on it, and transcribing here would replace it."
-                        : ""))
+                Text("Keep Scribe open and the screen on until it is finished. Your Mac does this better, and by itself, when both are on the same Wi-Fi." + (wouldReplaceAnImportedTranscript ? " What your Mac wrote would be replaced." : ""))
                     .font(.caption)
                     .foregroundStyle(Palette.quiet)
             } header: {
@@ -645,30 +608,22 @@ struct RecordingDetails: View {
                 } header: {
                     Text("Marked moments")
                 } footer: {
-                    Text("Tap a marker to play from that point. The ChatGPT "
-                         + "hand-off can be pointed at these instead of the "
-                         + "whole meeting.")
+                    Text("Tap one to play from there.")
                 }
                 .id("markers")
             }
 
-            ChatGPTHandoffSection(session: session)
         }
         .scrollContentBackground(.hidden)
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Replace the Mac’s transcript?",
+        .confirmationDialog("Replace what your Mac wrote?",
                             isPresented: $isConfirmingRetranscribe,
                             titleVisibility: .visible) {
-            Button("Transcribe Again", role: .destructive) { transcribe() }
+            Button("Write It Down Again", role: .destructive) { transcribe() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The Mac transcribed this recording from its microphone and system "
-                 + "audio separately, which is what the speaker labels come from. "
-                 + "Those tracks stayed on the Mac, so this iPhone can only "
-                 + "transcribe the mix and the result will have no speaker labels. "
-                 + "The current transcript is kept beside the recording as an "
-                 + "archive, and the Mac's copy is untouched.")
+            Text("Your Mac heard each side by itself and could tell who spoke. This iPhone only has both together, and cannot. What is there now is kept beside the recording, and the one on your Mac stays as it is.")
         }
         #if DEBUG
         // As elsewhere in this app: the only way to photograph a section below

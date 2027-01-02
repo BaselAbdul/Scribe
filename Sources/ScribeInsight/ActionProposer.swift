@@ -36,7 +36,7 @@ public enum ActionProposer {
 /// A message to everyone who was there, for the user to read, change and send.
 public enum FollowUp {
     public static func draft(title: String, date: Date, insights: MeetingInsights, people: [SessionPerson], yourName: String) -> String {
-        let clear = insights.insights.filter { !$0.isDismissed && $0.certainty != .unclear && $0.state != .done }
+        let clear = insights.insights.filter { !$0.isDismissed && $0.isProminent && $0.certainty != .unclear && $0.state != .done }
         func name(_ insight: Insight) -> String {
             guard let id = insight.ownerID else { return "Nobody yet" }
             let person = people.first { $0.id == id }

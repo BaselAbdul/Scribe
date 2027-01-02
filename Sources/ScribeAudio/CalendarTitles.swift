@@ -78,6 +78,12 @@ public final class CalendarTitles {
         return title
     }
 
+    /// Who was invited to the meeting that gives a recording its name.
+    public func invited(at date: Date) -> [String] {
+        guard access.canRead else { return [] }
+        return CalendarNaming.bestEvent(at: date, among: eventSummaries(around: date))?.invited ?? []
+    }
+
     /// When the meeting happening at `date` is scheduled to finish, or `nil`.
     ///
     /// Chosen by exactly the same rule that picks the title, so the end time a
@@ -94,13 +100,19 @@ public final class CalendarTitles {
     }
 
     /// The next meeting to begin within some seconds, with who is invited.
-    public func next(within seconds: TimeInterval, from now: Date) -> (id: String, title: String, people: [String])? {
+    public func next(within seconds: TimeInterval, from now: Date) -> (id: String, title: String, people: [String], start: Date)? {
         guard access.canRead else { return nil }
         let predicate = store.predicateForEvents(withStart: now, end: now.addingTimeInterval(seconds), calendars: nil)
         let event = store.events(matching: predicate).filter { event in
             !event.isAllDay && event.startDate > now && !(event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } ?? false)
         }.min { $0.startDate < $1.startDate }
-        return event.map { ("\($0.eventIdentifier ?? "")-\($0.startDate.timeIntervalSince1970)", $0.title ?? "", ($0.attendees ?? []).filter { !$0.isCurrentUser }.compactMap(\.name)) }
+        return event.map { ("\($0.eventIdentifier ?? "")-\($0.startDate.timeIntervalSince1970)", $0.title ?? "", ($0.attendees ?? []).filter { !$0.isCurrentUser }.compactMap(\.name), $0.startDate) }
+    }
+
+    /// What was in the calendar in the last day.
+    public func lastDay(until now: Date = Date()) -> [CalendarEventSummary] {
+        guard access.canRead else { return [] }
+        return store.events(matching: store.predicateForEvents(withStart: now.addingTimeInterval(-36 * 3_600), end: now, calendars: nil)).map(Self.summarise)
     }
 
     /// What the calendar has around a moment, in `ScribeCore`'s terms.
@@ -125,6 +137,8 @@ public final class CalendarTitles {
                                     end: event.endDate,
                                     isAllDay: event.isAllDay,
                                     isDeclined: declined,
-                                    hasOtherAttendees: hasOthers)
+                                    hasOtherAttendees: hasOthers,
+                                    invited: attendees.filter { !$0.isCurrentUser }.compactMap(\.name),
+                                    hasCallLink: MissedMeetings.hasCallLink([event.url?.absoluteString, event.location, event.notes].compactMap(\.self)))
     }
 }

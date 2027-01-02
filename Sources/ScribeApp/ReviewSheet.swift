@@ -19,21 +19,21 @@ struct ReviewSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.wide) {
             HStack {
-                Text("What was said here?").font(.system(size: 22, weight: .semibold, design: .serif))
+                Text("What was said here?").font(.sized(22, weight: .semibold, design: .serif))
                 Spacer()
                 if index < moments.count { Text("\(index + 1) of \(moments.count)").quiet().monospacedDigit() }
             }
             if index < moments.count { card(moments[index]) } else {
                 VStack(alignment: .leading, spacing: Space.small) {
-                    Label("All settled", systemImage: "checkmark.circle.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.good)
+                    Label("All settled", systemImage: "checkmark.circle.fill").font(.sized(15, weight: .semibold)).foregroundStyle(Palette.good)
                     Text("Anything that rested on these words has been looked at again.").quiet()
                 }
                 .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
             }
             HStack {
-                Button(index < moments.count ? "Finish Later" : "Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                if index < moments.count { Button("Finish Later") { dismiss() }.keyboardShortcut(.cancelAction) }
                 Spacer()
-                if index < moments.count { Button("Skip") { advance() }.keyboardShortcut("s", modifiers: []).disabled(isTyping).help("Leave this one as it is (S)") }
+                if index >= moments.count { Button("Done") { dismiss() }.buttonStyle(.ink).keyboardShortcut(.defaultAction) } else { Button("Skip") { advance() }.keyboardShortcut("s", modifiers: []).disabled(isTyping).help("Leave this one as it is (S)") }
             }
             .controlSize(.large)
         }
@@ -53,9 +53,9 @@ struct ReviewSheet: View {
                 ForEach(Array(moment.readings.enumerated()), id: \.offset) { number, reading in
                     Button { settle(moment, reading) } label: {
                         HStack(spacing: Space.medium) {
-                            Text("\(number + 1)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(Palette.quiet).frame(width: 20, height: 20)
+                            Text("\(number + 1)").font(.sized(12, weight: .semibold)).monospacedDigit().foregroundStyle(Palette.quiet).frame(width: 20, height: 20)
                                 .background(Palette.line.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
-                            ScriptText(reading, size: 15)
+                            ScriptText(reading, size: TextSize.points(15))
                             Spacer(minLength: 0)
                         }
                         .padding(Space.medium).frame(maxWidth: .infinity, alignment: .leading)

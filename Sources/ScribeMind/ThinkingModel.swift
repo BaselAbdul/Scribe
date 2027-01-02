@@ -54,7 +54,7 @@ public enum Health: Equatable, Sendable {
 
 extension ThinkingModel {
     /// Asks, decodes, and asks once more if the answer could not be read.
-    func ask<Reply: Decodable>(_ type: Reply.Type, system: String, user: String, schema: String, window: Int) async throws -> Reply {
+    public func ask<Reply: Decodable>(_ type: Reply.Type, system: String, user: String, schema: String, window: Int) async throws -> Reply {
         for attempt in 0...1 {
             try Task.checkCancellation()
             let data = try await reply(system: system, user: user, schema: schema, window: window)

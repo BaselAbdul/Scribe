@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import ScribeCore
 import os
 
 /// Combines the microphone and system-audio streams into one stereo mix.
@@ -92,6 +93,14 @@ final class AudioMixer: @unchecked Sendable {
     var currentDriftStats: DriftStats { driftStats.withLockUnchecked { $0 } }
 
     var onMixedFrames: FrameHandler?
+    /// The same mix for the recogniser, with the call heard only once. See `EchoGate`. What is
+    /// recorded is `onMixedFrames`, and knows nothing of this.
+    var onFramesForListening: FrameHandler?
+    /// How loud each side was in what has just been given to the recogniser, with the echo of
+    /// the call already out of the microphone.
+    var onSides: ((_ you: Float, _ others: Float) -> Void)?
+    private var echoGate = EchoGate()
+    private var lastOpen: Float = 1
 
     init(systemChannels: Int) {
         self.systemChannels = max(1, systemChannels)
@@ -235,6 +244,31 @@ final class AudioMixer: @unchecked Sendable {
         out.withUnsafeBufferPointer { ptr in
             onMixedFrames?(ptr.baseAddress!, n, 2)
         }
+
+        guard let onFramesForListening else { return }
+        let call = (0..<n).map { (sys[$0 * systemChannels] + (systemChannels >= 2 ? sys[$0 * systemChannels + 1] : sys[$0 * systemChannels])) / 2 }
+        let open = echoGate.gains(microphone: mic, call: call)
+        if let onSides {
+            let step = max(1, n / max(1, open.count))
+            var you: Float = 0, others: Float = 0
+            for f in 0..<n { let m = mic[f] * (open.isEmpty ? 1 : open[min(f / step, open.count - 1)]); you += m * m; others += call[f] * call[f] }
+            onSides((you / Float(n)).squareRoot(), (others / Float(n)).squareRoot())
+        }
+        if open.contains(where: { $0 < 1 }) {
+            let step = n / open.count
+            var now = lastOpen
+            for f in 0..<n {
+                // Over some milliseconds, because a sudden change is a click.
+                now += max(-0.005, min(0.005, open[min(f / step, open.count - 1)] - now))
+                let m = mic[f] * g.mic * now
+                let l = sys[f * systemChannels] * g.system
+                let r = (systemChannels >= 2 ? sys[f * systemChannels + 1] : sys[f * systemChannels]) * g.system
+                out[f * 2] = softClip(m + l)
+                out[f * 2 + 1] = softClip(m + r)
+            }
+            lastOpen = now
+        } else { lastOpen = 1 }
+        out.withUnsafeBufferPointer { onFramesForListening($0.baseAddress!, n, 2) }
     }
 
     // The four helpers below are `internal` rather than `private` so that

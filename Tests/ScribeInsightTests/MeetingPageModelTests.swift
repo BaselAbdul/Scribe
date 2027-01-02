@@ -48,6 +48,42 @@ struct MeetingPageModelTests {
         #expect(page.sections[0].rows.map(\.insight.text) == ["sooner", "later", "undated", "undated late"])
     }
 
+    @Test("When nothing could be proved, the page says so and offers to look again")
+    func unproven() {
+        let session = Self.session()
+        func page(_ refused: Int?, _ found: [Insight] = []) -> MeetingPageModel {
+            var insights = MeetingInsights(sessionID: session.id, transcriptFingerprint: TranscriptIndex.fingerprint(of: session.transcript), modelID: "m",
+                                           brief: [BriefLine(text: "b", insightIDs: [])], insights: found, coverage: [])
+            insights.refused = refused
+            return MeetingPageModel.make(session: session, insights: insights, stage: nil)
+        }
+        #expect(page(5).stage == .unproven(5))
+        #expect(page(5).stage.sentence == "Scribe noticed 5 things but could not find the exact words for them. The transcript may be unclear.")
+        #expect(page(5).brief.isEmpty, "The same sentence twice helps nobody")
+        #expect(page(1).stage.sentence.hasPrefix("Scribe noticed one thing but could not find the exact words for it."))
+        #expect(page(0).stage == .ready && page(nil).stage == .ready)
+        #expect(page(5, [Self.insight(.decision, "d")]).stage == .ready)
+    }
+
+    @Test("What does not matter is folded, and what was misheard is too, and both are there")
+    func folded() {
+        func judged(_ text: String, _ verdict: Verdict?) -> Insight { var one = Self.insight(.decision, text); one.verdict = verdict; return one }
+        let page = Self.page([judged("ship it", .real), judged("old", nil), judged("the font is nice", .trivial), judged("sun on the table", .misheard), judged("blue", .trivial)])
+        #expect(page.sections.map(\.title) == ["Decided"] && page.sections[0].rows.map(\.insight.text) == ["ship it", "old"])
+        #expect(page.folds.map(\.title) == ["Smaller things", "Not sure Scribe heard these right"] && page.folds.map(\.rows.count) == [2, 1])
+        #expect(Self.page([judged("ship it", .real)]).folds.isEmpty)
+    }
+
+    @Test("What was read by an older Scribe still opens")
+    func olderFile() throws {
+        let session = Self.session()
+        var insights = MeetingInsights(sessionID: session.id, transcriptFingerprint: "f", modelID: "m", brief: [], insights: [], coverage: [])
+        insights.refused = 3
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(insights)) as? [String: Any])
+        #expect(object.removeValue(forKey: "refused") as? Int == 3)
+        #expect(try JSONDecoder().decode(MeetingInsights.self, from: JSONSerialization.data(withJSONObject: object)).refused == nil)
+    }
+
     @Test("What is done sinks, and what was removed is gone")
     func states() {
         let page = Self.page([Self.insight(.commitment, "done", owner: "you", due: 1, state: .done), Self.insight(.commitment, "open", owner: "you"),

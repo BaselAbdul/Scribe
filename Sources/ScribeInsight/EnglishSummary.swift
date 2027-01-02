@@ -53,6 +53,8 @@ public enum EnglishSummary {
             for change in one.history { look(change.from); look(change.to) }
             for evidence in one.evidence where evidence.shown == nil { look(evidence.quote) }
         }
+        for note in insights.notes ?? [] { look(note.text); if note.evidence.shown == nil { look(note.evidence.quote) } }
+        for part in insights.outline?.parts ?? [] { look(part.title); look(part.gist) }
         insights.alsoDiscussed.forEach(look)
         return found
     }
@@ -68,6 +70,14 @@ public enum EnglishSummary {
             for at in after.insights[index].evidence.indices where after.insights[index].evidence[at].shown == nil {
                 after.insights[index].evidence[at].english = english[after.insights[index].evidence[at].quote]
             }
+        }
+        for index in (after.notes ?? []).indices {
+            after.notes![index].text = put(after.notes![index].text)
+            if after.notes![index].evidence.shown == nil { after.notes![index].evidence.english = english[after.notes![index].evidence.quote] }
+        }
+        for index in (after.outline?.parts ?? []).indices {
+            after.outline!.parts[index].title = put(after.outline!.parts[index].title)
+            after.outline!.parts[index].gist = put(after.outline!.parts[index].gist)
         }
         after.alsoDiscussed = after.alsoDiscussed.map(put)
         return after

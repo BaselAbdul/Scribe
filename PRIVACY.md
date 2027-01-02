@@ -1,6 +1,6 @@
 # Privacy
 
-*Scribe 1.0. Last changed on 31 December 2026.*
+*Scribe 1.1. Last changed on 2 January 2027.*
 
 **In one sentence:** Scribe has no server, so nobody but you can see what it records.
 
@@ -16,7 +16,10 @@ All of it is on your own devices.
 |---|---|
 | Recordings, transcripts and what was found in them | Mac: `Documents/Scribe`, or the folder you chose. iPhone: Scribe's folder in Files. Watch: only until your iPhone has it |
 | Text read from the screen, if you turn that on. Never pictures | With the recording |
-| The search index, settings, and what you ticked off | Scribe's own support folder |
+| The notes you type during a meeting | With the recording |
+| What each part of a meeting means, as rows of numbers, for Ask | With the recording |
+| The search index, settings, what you ticked off, and names you corrected | Scribe's own support folder |
+| Names of meetings, their short summaries and open promises, unless you turn it off | Spotlight, on your Mac |
 | Voice prints of people you named, if you turn that on | Scribe's own support folder, on the Mac |
 | The key that pairs your iPhone with your Mac | A file on each that only your own account can read |
 
@@ -36,12 +39,17 @@ That is the whole list.
 
 ## What Scribe fetches
 
-- **Speech models** from huggingface.co, when you press Download. With the engine that
+- **Speech models** from huggingface.co and, for the ear for two languages, from github.com,
+  when you press Download. With the engine that
   iPhones start with (*Apple for English, Whisper for the rest*), Scribe also fetches a small
   language detector (78 MB) from the same place, once you have downloaded a Whisper model.
 - **Apple's speech recogniser**, which macOS and iOS fetch from Apple.
-- **The model that reads meetings**, which you download yourself with Ollama, from
-  ollama.com.
+- **The model for search by meaning** from huggingface.co, when you press Download. Scribe hands
+  it to Ollama on your Mac.
+- **Whether there is a newer Scribe**, from github.com, once a day and only if you said yes. You
+  can look by hand, too. Nothing is installed by itself.
+- **The model that reads meetings**, when you press Download. Scribe asks Ollama on your Mac for
+  it, and Ollama fetches it from ollama.com.
 
 As with any download, those sites see your internet address and which file was asked for.
 Scribe sends them nothing about you or your meetings.
@@ -49,7 +57,8 @@ Scribe sends them nothing about you or your meetings.
 ## What Scribe does not do
 
 No account. No analytics. No advertising. No crash reports sent to us. No selling or
-sharing of data. No training of models on what you record. It does not look for updates.
+sharing of data. No training of models on what you record. Updates are not installed by
+themselves.
 
 ## Other people's data
 

@@ -12,6 +12,8 @@ public struct MeetingPageModel: Sendable, Equatable {
         case failed(String)
         /// Read, and the transcript has changed since.
         case outOfDate
+        /// Read, and nothing that was noticed could be proved.
+        case unproven(Int)
         case ready
 
         public var sentence: String {
@@ -22,6 +24,7 @@ public struct MeetingPageModel: Sendable, Equatable {
             case .reading(_, let label): label
             case .failed(let why): why
             case .outOfDate: "The transcript has changed since this was written."
+            case .unproven(let count): MeetingInsights.unproven(count)
             case .ready: "Every line here was checked against what was said."
             }
         }
@@ -50,6 +53,9 @@ public struct MeetingPageModel: Sendable, Equatable {
     public var stage: Stage
     public var brief: [BriefLine]
     public var sections: [Section]
+    /// What the second opinion put aside. Closed until somebody opens it.
+    public var folds: [Section] = []
+    public var outline: [Outline.Part] = []
     public var alsoDiscussed: [String]
     public var coverage: [CoverageSpan]
 
@@ -72,11 +78,19 @@ public struct MeetingPageModel: Sendable, Equatable {
             ("Ideas", "lightbulb", { $0.kind == .idea }),
         ]
         let sections = groups.compactMap { title, symbol, belongs -> Section? in
-            let rows = insights.insights.filter { !$0.isDismissed && belongs($0) }.sorted(by: before).map { row($0, people: people) }
+            let rows = insights.insights.filter { !$0.isDismissed && $0.isProminent && belongs($0) }.sorted(by: before).map { row($0, people: people, saidOn: session.createdAt) }
             return rows.isEmpty ? nil : Section(title: title, symbol: symbol, rows: rows)
         }
-        return MeetingPageModel(stage: stage ?? (isCurrent ? .ready : .outOfDate), brief: insights.brief, sections: sections,
-                                alsoDiscussed: insights.alsoDiscussed, coverage: insights.coverage)
+        let folds = [("Smaller things", "ellipsis.circle", Verdict.trivial), ("Not sure Scribe heard these right", "ear.trianglebadge.exclamationmark", .misheard)].compactMap { title, symbol, verdict -> Section? in
+            let rows = insights.insights.filter { !$0.isDismissed && $0.verdict == verdict }.sorted { $0.firstHeard < $1.firstHeard }.map { row($0, people: people, saidOn: session.createdAt) }
+            return rows.isEmpty ? nil : Section(title: title, symbol: symbol, rows: rows)
+        }
+        var settled = isCurrent ? Stage.ready : .outOfDate
+        if isCurrent, insights.insights.isEmpty, let count = insights.refused, count > 0 { settled = .unproven(count) }
+        // Said once, by the card that offers to look again.
+        let isUnproven = if case .unproven = stage ?? settled { true } else { false }
+        return MeetingPageModel(stage: stage ?? settled, brief: isUnproven ? [] : insights.brief, sections: sections, folds: folds,
+                                outline: insights.outline?.parts ?? [], alsoDiscussed: insights.alsoDiscussed, coverage: insights.coverage)
     }
 
     private static func before(_ a: Insight, _ b: Insight) -> Bool {
@@ -89,16 +103,18 @@ public struct MeetingPageModel: Sendable, Equatable {
         }
     }
 
-    public static func row(_ insight: Insight, people: [SessionPerson]) -> Row {
+    public static func row(_ insight: Insight, people: [SessionPerson], saidOn day: Date? = nil) -> Row {
         guard insight.kind == .commitment else { return Row(insight: insight) }
         return Row(insight: insight, owner: insight.ownerID.map { id in people.first { $0.id == id }?.displayName ?? SessionPerson(id: id).displayName } ?? "Nobody took this on",
-                   when: when(insight.dueDate, phrase: insight.duePhrase))
+                   when: when(insight.dueDate, phrase: insight.duePhrase, saidOn: day))
     }
 
     /// A day is always shown with the words it was worked out from, so that a wrong
     /// one is easy to spot.
-    public static func when(_ date: Date?, phrase: String?) -> String {
-        switch (date, phrase) {
+    public static func when(_ date: Date?, phrase: String?, saidOn day: Date? = nil) -> String {
+        // "Next week" is a week, and no day of it was promised.
+        if date == nil, let phrase, let day, let monday = SpokenDate.week(phrase, saidAt: day) { return "In the week of \(monday.formatted(.dateTime.day().month())), \(isolated(phrase))" }
+        return switch (date, phrase) {
         case let (date?, phrase?): "\(date.formatted(.dateTime.weekday(.wide).day().month())), \(isolated(phrase))"
         case let (date?, nil): date.formatted(.dateTime.weekday(.wide).day().month())
         case let (nil, phrase?): "\(isolated(phrase)), day not clear"

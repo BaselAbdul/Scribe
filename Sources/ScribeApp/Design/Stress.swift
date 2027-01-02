@@ -53,6 +53,10 @@ enum Stress {
         defaults.removePersistentDomain(forName: "com.scribe.stress")
         let store = SessionStore(root: root.appendingPathComponent("Library"))
         let big = try fill(store)
+        EarTestModel.folder = root.appendingPathComponent("ear")
+        LoginItem.shared.answered(false)
+        UpdateWatch.shared.allowed = false
+        if let index = CommandLine.arguments.firstIndex(of: "--text"), let size = CommandLine.arguments.dropFirst(index + 1).first.flatMap(Double.init) { TextScale.shared.pretend(size) }
         let engine = RecordingEngine(settings: Settings(defaults: defaults), store: store, support: root.appendingPathComponent("Support"))
         let assistant = Assistant(engine: engine, model: Snapshot.Quiet(), folder: root.appendingPathComponent("Support"))
         engine.settings.selectedPane = "meetings"
@@ -65,10 +69,12 @@ enum Stress {
         window.setContentSize(CGSize(width: 1240, height: 860))
         window.toolbarStyle = .unified
         window.orderFrontRegardless()
-        let pulse = Pulse()
+        let pulse = Pulse(), begun = Date()
         engine.reloadSessions()
         if CommandLine.arguments.contains("--by-hand") { return try await watch(engine, pulse) }
         for _ in 0..<300 where !(engine.hasReadSessionsFolder && assistant.hasLoaded) { try await Task.sleep(for: .milliseconds(20)) }
+        print(String(format: "%d meetings are there after %.0f ms", engine.sessions.count, Date().timeIntervalSince(begun) * 1_000))
+        if CommandLine.arguments.contains("--names") { pulse.stop(); return try await names(in: window, engine) }
         if CommandLine.arguments.contains("--fits") { pulse.stop(); return try await fits(engine, assistant, defaults) }
         try await Task.sleep(for: .milliseconds(1_200))
         report("opening the window", pulse.take())
@@ -99,7 +105,7 @@ enum Stress {
         engine.reloadSessions()
         try await Task.sleep(for: .milliseconds(1_500))
         report("the library is read again", pulse.take())
-        if let index = CommandLine.arguments.firstIndex(of: "--stress"), CommandLine.arguments.count > index + 1 { try Snapshot.save(window, to: URL(fileURLWithPath: CommandLine.arguments[index + 1])) }
+        if let index = CommandLine.arguments.firstIndex(of: "--stress"), CommandLine.arguments.count > index + 1, !CommandLine.arguments[index + 1].hasPrefix("--") { try Snapshot.save(window, to: URL(fileURLWithPath: CommandLine.arguments[index + 1])) }
         pulse.stop()
     }
 
@@ -186,6 +192,40 @@ enum Stress {
         print(failed == 0 ? "everything fits" : "\(failed) cut off")
     }
 
+    /// What VoiceOver would meet on every page, and what of it has no name.
+    private static func names(in window: NSWindow, _ engine: RecordingEngine) async throws {
+        // SwiftUI only says what things are called once somebody is listening.
+        _ = (NSApp as NSObject).perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true, with: "AXEnhancedUserInterface")
+        let meeting = engine.sessions.first { !$0.isAlwaysListening }?.id
+        var nameless = 0
+        for page in ["today", "meetings", "a meeting", "promises", "ask", "live", "settings"] {
+            if page == "a meeting", let meeting { engine.revealSession(meeting) } else { engine.settings.selectedPane = page }
+            try await Task.sleep(for: .milliseconds(700))
+            var all = 0, bad: [String] = [], seen = Set<ObjectIdentifier>()
+            func text(_ one: NSObject, _ name: String) -> Any? { one.responds(to: NSSelectorFromString(name)) ? one.perform(NSSelectorFromString(name))?.takeUnretainedValue() : nil }
+            func walk(_ element: Any, _ depth: Int) {
+                guard depth < 80, let one = element as? NSObject, seen.insert(ObjectIdentifier(one)).inserted else { return }
+                let role = text(one, "accessibilityRole") as? String ?? "", subrole = text(one, "accessibilitySubrole") as? String ?? ""
+                // The system names the parts of these itself.
+                if role == "AXScrollBar" || ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"].contains(subrole) { return }
+                let speaks: Set<String> = ["AXButton", "AXTextField", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXSlider", "AXImage", "AXLink", "AXTextArea", "AXComboBox"]
+                if speaks.contains(role) {
+                    all += 1
+                    let titled = (text(one, "accessibilityTitleUIElement") as? NSObject).flatMap { text($0, "accessibilityValue") as? String ?? text($0, "accessibilityLabel") as? String }
+                    let name = ["accessibilityLabel", "accessibilityTitle", "accessibilityPlaceholderValue", "accessibilityHelp"].compactMap { text(one, $0) as? String }.first { !$0.isEmpty } ?? titled
+                    if CommandLine.arguments.contains("--say") { print("      ", role, name ?? "???") }
+                    let frame = (one as? NSAccessibilityElementProtocol)?.accessibilityFrame() ?? .zero
+                    if name == nil { bad.append("\(role) at \(Int(frame.minX - window.frame.minX)),\(Int(window.frame.maxY - frame.maxY)) size \(Int(frame.width))x\(Int(frame.height))") }
+                }
+                for child in text(one, "accessibilityChildren") as? [Any] ?? [] { walk(child, depth + 1) }
+            }
+            walk(window, 0)
+            nameless += bad.count
+            print("\(page): \(all) things to use, \(bad.count) without a name"); bad.forEach { print("   ", $0) }
+        }
+        print(nameless == 0 ? "everything has a name" : "\(nameless) have none")
+    }
+
     /// Left open for somebody, or something, outside to use. Writes down what happens.
     private static func watch(_ engine: RecordingEngine, _ pulse: Pulse) async throws {
         NSApp.setActivationPolicy(.regular)
@@ -204,19 +244,29 @@ enum Stress {
     }
 
     private static func report(_ what: String, _ pulse: (slowest: Double, lost: Double)) {
-        print(what.padding(toLength: 36, withPad: " ", startingAt: 0), String(format: "longest freeze %5.0f ms   frozen in all %5.0f ms", pulse.slowest, pulse.lost))
+        print(what.padding(toLength: 36, withPad: " ", startingAt: 0), String(format: "longest freeze %5.0f ms   frozen in all %5.0f ms   %5d MB", pulse.slowest, pulse.lost, megabytes))
         fflush(stdout)
     }
 
     // MARK: A library like a real one
 
-    /// A hundred and three meetings and 29,000 lines, the longest of 3,300.
+    /// How many meetings. `--many 1000` is what some years of work look like.
+    private static var many: Int { CommandLine.arguments.firstIndex(of: "--many").flatMap { CommandLine.arguments.indices.contains($0 + 1) ? Int(CommandLine.arguments[$0 + 1]) : nil } ?? 100 }
+
+    /// What this program takes of the memory, as Activity Monitor counts it.
+    private static var megabytes: Int {
+        var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let worked = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+        return worked == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : 0
+    }
+
+    /// A hundred and three meetings and 29,000 lines, the longest of 3,300, if nobody asks for more.
     private static func fill(_ store: SessionStore) throws -> UUID {
         _ = try Invented.fill(store)
         let said = ["We should send the report to the client before Friday.", "کل تک یہ کام ہو جائے گا، لیکن testing ابھی باقی ہے۔", "मुझे लगता है कि हमें पहले demo दिखाना चाहिए।", "I will check the numbers and come back to you.", "The design is almost finished, only two pages are left.", "Okay."]
         let people = [SessionPerson(id: "you", isUser: true), SessionPerson(id: "speaker-1", name: "Rishi"), SessionPerson(id: "speaker-2")]
         var longest = UUID()
-        for index in 0..<100 {
+        for index in 0..<many {
             let count = index == 1 ? 3_300 : index == 2 ? 1_900 : 60 + (index * 37) % 360, length = Double(count) * 3.2
             // One thing at a time: as a single expression this was too much for the compiler on
             // a slower machine.
@@ -229,10 +279,10 @@ enum Stress {
             var session = Session(title: "Meeting \(index + 1) about the plan", createdAt: created, duration: length, tracks: [track], transcript: lines)
             session.people = people
             try store.save(session)
-            if index == 1 || index == 2 {
+            if index == 1 || index == 2 || index % 4 == 0 && many > 100 {
                 if index == 1 { longest = session.id }
                 let kinds: [InsightKind] = [.commitment, .decision, .openQuestion, .keyFact]
-                let found: [Insight] = (0..<50).map { (n: Int) -> Insight in
+                let found: [Insight] = (0..<(index < 3 ? 50 : 8)).map { (n: Int) -> Insight in
                     let line = session.transcript[(n * 31) % count], owner = n % 8 == 0 ? "you" : "speaker-1"
                     let proof = Evidence(lineIDs: [line.id], quote: line.text, start: line.startMediaTime, end: line.endMediaTime, origin: .speech)
                     return Insight(kind: kinds[n % 4], text: "Something number \(n) that somebody said about the plan in meeting \(index)", ownerID: owner, evidence: [proof])

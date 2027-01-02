@@ -42,11 +42,7 @@ struct VocabularyEditor: View {
                 }
                 .onChange(of: language) { rejection = nil }
             } footer: {
-                Text("Terms are kept per language and have to be written in that "
-                     + "language's own script. A term in the wrong script does not "
-                     + "just get ignored — it tells the recogniser to write the "
-                     + "whole recording in that script, which is why Scribe "
-                     + "refuses it here.")
+                Text("Write each word in the letters of its language, and add a name to every language you say it in.")
             }
 
             Section("Add a term") {
@@ -70,7 +66,7 @@ struct VocabularyEditor: View {
 
             Section {
                 if terms.isEmpty {
-                    Text("Nothing yet for \(language.displayName).")
+                    Text("Nothing yet.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(terms) { term in
@@ -86,7 +82,7 @@ struct VocabularyEditor: View {
                     }
                 }
             } header: {
-                Text("\(language.displayName) terms")
+                Text("In \(language.displayName)")
             } footer: {
                 if terms.count > Vocabulary.maximumTermsPerPrompt {
                     // Said rather than silently truncated. The prompt is

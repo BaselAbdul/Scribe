@@ -34,6 +34,10 @@ struct ScribeMobileApp: App {
                 state.badgeTextAttributes = [.foregroundColor: UIColor(Palette.paper)]
             }
         }
+        // One kind of headline everywhere.
+        if let serif = UIFont.preferredFont(forTextStyle: .largeTitle).fontDescriptor.withDesign(.serif)?.withSymbolicTraits(.traitBold) {
+            UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: UIFont(descriptor: serif, size: 32))]
+        }
         UITabBar.appearance().standardAppearance = bar
         UITabBar.appearance().scrollEdgeAppearance = bar
         PhoneWatchLink.shared.start()

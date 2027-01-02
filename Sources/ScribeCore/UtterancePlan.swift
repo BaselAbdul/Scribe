@@ -78,6 +78,29 @@ public struct SpeechSpan: Sendable, Codable, Equatable {
 /// it, and what is skipped is recorded as skipped.
 public enum UtterancePlan {
 
+    /// Takes off what is before the first and after the last sound that is anywhere near as
+    /// loud as the speech in a piece.
+    ///
+    /// Voices are found generously, so that a quiet one is not lost, and in a noisy place a
+    /// piece can begin long before anybody speaks.
+    public static func tightened(_ piece: PlannedUtterance, loudness: [Float], hop: Double) -> PlannedUtterance {
+        let from = min(loudness.count, Int(piece.start / hop)), to = min(loudness.count, Int(piece.end / hop))
+        guard to - from > 25 else { return piece }
+        let part = Array(loudness[from..<to]), sorted = part.sorted()
+        // Speech is some way above what is behind it. Where nothing is, there is nothing to
+        // go by.
+        let loud = sorted[sorted.count * 19 / 20], behind = sorted[sorted.count / 10], floor = max(loud - 18, behind + 0.4 * (loud - behind))
+        guard loud - behind >= 10 else { return piece }
+        // Three in a row, because a click is not a voice.
+        func isSpeech(_ index: Int) -> Bool { (index..<index + 3).allSatisfy { part.indices.contains($0) && part[$0] >= floor } }
+        guard let first = part.indices.first(where: isSpeech), let last = part.indices.last(where: isSpeech) else { return piece }
+        var tight = piece
+        let margin = 0.25
+        tight.start = max(piece.start, Double(from + first) * hop - margin)
+        tight.end = min(piece.end, Double(from + last + 3) * hop + margin)
+        return tight
+    }
+
     static let shortest: TimeInterval = 1
     public static let longest: TimeInterval = 12
     /// Never cut before this if the turn allows it. Recognisers need context.

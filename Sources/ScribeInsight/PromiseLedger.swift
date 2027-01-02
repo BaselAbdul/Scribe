@@ -91,7 +91,7 @@ public enum PromiseLedger {
         for (position, meeting) in meetings.enumerated() {
             let names = Dictionary(meeting.people.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let present = Set(meeting.people.filter { !$0.isUser }.compactMap { $0.name?.lowercased() })
-            for insight in meeting.insights.insights where insight.kind == .commitment && !insight.isDismissed {
+            for insight in meeting.insights.insights where insight.kind == .commitment && !insight.isDismissed && insight.isProminent {
                 let owner = insight.ownerID.map { names[$0]?.displayName ?? SessionPerson(id: $0).displayName }
                 let isMine = insight.ownerID.map { names[$0]?.isUser ?? ($0 == SessionPerson.userID) } ?? false
                 // "Speaker 2" is somebody else in every meeting, so only a name can be

@@ -568,13 +568,13 @@ struct TranscriptExportTests {
             data: try TranscriptExporter(scriptPreference: .urduNastaliq)
                 .render(segments, session: session, format: .markdown),
             encoding: .utf8))
-        #expect(urduFirst.contains("*(UR · Mixed)*"))
+        #expect(urduFirst.contains("*(UR · Both sides)*"))
 
         let hindiFirst = try #require(String(
             data: try TranscriptExporter(scriptPreference: .devanagari)
                 .render(segments, session: session, format: .markdown),
             encoding: .utf8))
-        #expect(hindiFirst.contains("*(HI · Mixed)*"))
+        #expect(hindiFirst.contains("*(HI · Both sides)*"))
 
         // Once whisper has written it in a script, the script decides and the
         // preference no longer applies.
@@ -586,7 +586,7 @@ struct TranscriptExportTests {
             data: try TranscriptExporter(scriptPreference: .devanagari)
                 .render(written, session: session, format: .markdown),
             encoding: .utf8))
-        #expect(resolved.contains("*(UR · Mixed)*"))
+        #expect(resolved.contains("*(UR · Both sides)*"))
     }
 
     // MARK: Mixed-direction text

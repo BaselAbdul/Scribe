@@ -9,6 +9,9 @@ public struct ReadingNotes: Codable, Sendable, Equatable {
     var modelID: String
     var parts: [String: [Insight]] = [:]
     var rest: [String: Rest] = [:]
+    /// What was pointed at and could not be found in the words.
+    var refused: [String: [String]]?
+    var outline: [String: Outline.Part]?
 
     /// What became of the lines that led to nothing.
     struct Rest: Codable, Sendable, Equatable { var statuses: [UUID: CoverageSpan.Status]; var topics: [Topic] }
@@ -33,8 +36,20 @@ public struct MeetingAnalyst: Sendable {
     var chapterTokens = 1_400
     var window = 12_288
     var calendar = Calendar.current
+    /// What the user has said about findings before.
+    public var taste = Taste()
+    /// What the user wrote down during this meeting.
+    public var notes: [Note] = []
 
     public init(model: any ThinkingModel) { self.model = model }
+
+    /// Only the last question, for what has been read already. Used for measuring.
+    public func judgeAgain(_ insights: MeetingInsights, people: [SessionPerson]) async throws -> MeetingInsights {
+        var result = insights
+        let verdicts = try await MeetingJudge(model: model).judge(insights.insights, outline: insights.outline, people: people, unclear: [], taste: taste)
+        for index in result.insights.indices { result.insights[index].verdict = verdicts[result.insights[index].id] }
+        return result
+    }
 
     init(model: any ThinkingModel, chapterTokens: Int) {
         self.model = model
@@ -50,9 +65,9 @@ public struct MeetingAnalyst: Sendable {
     public func understand(_ meeting: MeetingText, id: UUID, fingerprint: String = "",
                            notes: ReadingNotes? = nil, keep: @escaping @Sendable (ReadingNotes) -> Void = { _ in },
                            progress: @escaping @Sendable (Double, String) -> Void = { _, _ in }) async throws -> MeetingInsights {
-        let whole = meeting, (meeting, parts) = whole.joiningShortLines()
+        let whole = meeting.condensingScreen(), (meeting, parts) = whole.joiningShortLines()
         let chapters = ChapterSplitter.split(lines: meeting.lines, targetTokens: chapterTokens)
-        var found: [Insight] = [], read: [Chapter] = [], rest: [ReadingNotes.Rest] = [], failure: (any Error)?
+        var found: [Insight] = [], read: [Chapter] = [], rest: [ReadingNotes.Rest] = [], refused: [String] = [], outlined: [Outline.Part] = [], failure: (any Error)?
         var notes = notes.flatMap { $0.fingerprint == fingerprint && $0.modelID == model.id ? $0 : nil }
             ?? ReadingNotes(fingerprint: fingerprint, modelID: model.id)
         var waiting = chapters.enumerated().map { (chapter: $1, part: $0, isHalf: false) }
@@ -62,16 +77,22 @@ public struct MeetingAnalyst: Sendable {
             let key = ReadingNotes.key(chapter)
             do {
                 if notes.parts[key] == nil {
-                    let first = try await extract(chapter, of: meeting).kept
-                    let here = try await lookAgain(chapter, of: meeting, found: first)
+                    let first = try await extract(chapter, of: meeting)
+                    let (here, unproven) = try await lookAgain(chapter, of: meeting, found: first.kept, refused: first.refused)
                     // Asked now, while the model still has this part in mind. Left to
                     // the end it would have to read every part again.
                     notes.rest[key] = try await accountFor(chapter, of: meeting, insights: here)
+                    if let part = try await Outliner(model: model).part(chapter, record: Prompts.record(chapter.lines, people: meeting.people), window: window) {
+                        notes.outline = (notes.outline ?? [:]).merging([key: part]) { $1 }
+                    }
                     notes.parts[key] = here
+                    notes.refused = (notes.refused ?? [:]).merging([key: unproven]) { $1 }
                     keep(notes)
                 }
                 if let part = notes.rest[key] { rest.append(part) }
                 found += notes.parts[key] ?? []
+                refused += notes.refused?[key] ?? []
+                if let part = notes.outline?[key] { outlined.append(part) }
                 read.append(chapter)
             } catch let error where !(error is CancellationError) {
                 if case MindError.unavailable = error { throw error }
@@ -89,7 +110,7 @@ public struct MeetingAnalyst: Sendable {
         if read.isEmpty, let failure { throw failure }
 
         progress(0.82, "Putting it together")
-        let insights = await InsightMerger.merge(found) { await isSame($0, $1) }
+        var insights = await InsightMerger.merge(found) { await isSame($0, $1) }
         try Task.checkCancellation()
 
         var statuses: [UUID: CoverageSpan.Status] = [:]
@@ -98,13 +119,36 @@ public struct MeetingAnalyst: Sendable {
         var original: [UUID: CoverageSpan.Status] = [:]
         for (id, status) in statuses { for line in parts[id] ?? [] { original[line.id] = status } }
 
+        progress(0.88, "Deciding what matters")
+        let outline = try await Outliner(model: model).outline(outlined)
+        let verdicts = try await MeetingJudge(model: model).judge(insights, outline: outline, people: meeting.people, unclear: Set(meeting.lines.filter(\.isUnclear).map(\.id)), taste: taste)
+        for index in insights.indices {
+            insights[index].verdict = verdicts[insights[index].id]
+            // Somebody who wrote it down has decided that it matters.
+            if insights[index].verdict == .trivial, self.notes.contains(where: { $0.isAbout(insights[index]) }) { insights[index].verdict = .real }
+        }
+        let filled = self.notes.isEmpty ? [] : try await NoteFiller(model: model).fill(self.notes, in: whole)
+
         progress(0.93, "Writing the brief")
-        let brief = try await brief(insights, people: meeting.people)
-        let summary = MeetingInsights(sessionID: id, transcriptFingerprint: fingerprint, modelID: model.id, brief: brief,
+        let unproven = Self.unproven(refused, beside: insights)
+        let brief = try await brief(insights.filter { $0.verdict != .trivial }, people: meeting.people, refused: unproven)
+        var summary = MeetingInsights(sessionID: id, transcriptFingerprint: fingerprint, modelID: model.id, brief: brief,
                                       insights: insights.map { Self.pointing($0, at: parts) }, alsoDiscussed: Self.subjects(rest.flatMap(\.topics)),
                                       coverage: CoverageMap.build(duration: whole.duration, lines: whole.lines, statuses: original, speech: whole.speech))
+        summary.refused = unproven
+        summary.outline = outline
+        summary.notes = filled.isEmpty ? nil : filled
+        summary.title = try await name(outline: outline, brief: brief)
         progress(0.97, "Putting it into English")
         return try await inEnglish(summary)
+    }
+
+    /// How many different things were refused. The same one is often pointed at in every look,
+    /// and one that was proved in the end was not refused.
+    private static func unproven(_ claims: [String], beside found: [Insight]) -> Int {
+        var different: [String] = []
+        for claim in claims where !found.contains(where: { InsightMerger.isAlike($0.text, claim) }) && !different.contains(where: { InsightMerger.isAlike($0, claim) }) { different.append(claim) }
+        return different.count
     }
 
     /// Without the English a summary is still worth keeping, and it is asked for again when
@@ -144,11 +188,12 @@ public struct MeetingAnalyst: Sendable {
     /// The lines around it are read as if for the first time, and nothing else is
     /// touched, so this takes seconds where the whole meeting takes minutes.
     public func reread(_ lineID: UUID, in meeting: MeetingText, known: MeetingInsights, fingerprint: String) async throws -> MeetingInsights {
+        let meeting = meeting.condensingScreen()
         guard let index = meeting.lines.firstIndex(where: { $0.id == lineID }) else { return known }
         let around = Array(meeting.lines[max(0, index - 6)...min(meeting.lines.count - 1, index + 6)])
         let chapter = Chapter(lines: around, tokens: 0)
         let first = try await extract(chapter, of: meeting).kept
-        var found = try await lookAgain(chapter, of: meeting, found: first).filter { $0.evidence.contains { $0.lineIDs.contains(lineID) } }
+        var found = try await lookAgain(chapter, of: meeting, found: first).found.filter { $0.evidence.contains { $0.lineIDs.contains(lineID) } }
         let old = known.insights.filter { $0.author == .local && $0.evidence.contains { $0.lineIDs.contains(lineID) } }
         // The same thing said better keeps its place and what was decided about it. One
         // that was not found again stays if its words are still there.
@@ -162,7 +207,7 @@ public struct MeetingAnalyst: Sendable {
         let gone = Set(old.map(\.id)).subtracting(fresh.insights.map(\.id))
         let changed = Set(old.map(\.id))
         if fresh.brief.contains(where: { !changed.isDisjoint(with: $0.insightIDs) }) || !gone.isEmpty {
-            fresh.brief = try await brief(fresh.insights.filter { !$0.isDismissed }, people: meeting.people)
+            fresh.brief = try await brief(fresh.insights.filter { !$0.isDismissed && $0.verdict != .trivial }, people: meeting.people, refused: known.refused ?? 0)
         }
         return try await inEnglish(fresh)
     }
@@ -173,20 +218,22 @@ public struct MeetingAnalyst: Sendable {
     struct Item: Decodable { var kind, text, quote: String; var owner, due: String? }
 
     /// What one chapter holds, after checking.
-    func extract(_ chapter: Chapter, of meeting: MeetingText) async throws -> (kept: [Insight], refused: Int) {
+    func extract(_ chapter: Chapter, of meeting: MeetingText) async throws -> (kept: [Insight], refused: [String]) {
         let record = Prompts.record(chapter.lines, people: meeting.people)
         let reply = try await model.ask(Items.self, system: Prompts.system, user: "\(record)\n\n\(Prompts.extract)", schema: Prompts.itemSchema, window: window)
         return await check(reply.items, against: chapter, of: meeting, record: record)
     }
 
-    private func lookAgain(_ chapter: Chapter, of meeting: MeetingText, found: [Insight]) async throws -> [Insight] {
-        var found = found
+    private func lookAgain(_ chapter: Chapter, of meeting: MeetingText, found: [Insight], refused: [String] = []) async throws -> (found: [Insight], refused: [String]) {
+        var found = found, refused = refused
         let record = Prompts.record(chapter.lines, people: meeting.people)
         for question in Prompts.looks {
             let list = found.isEmpty ? "(the list is empty)" : Prompts.list(found, people: meeting.people)
             let reply = try await model.ask(Items.self, system: Prompts.system, user: "\(record)\n\n\(question)\n\nThe list so far:\n\(list)",
                                             schema: Prompts.itemSchema, window: window)
-            for new in await check(reply.items, against: chapter, of: meeting, record: record).kept where !found.contains(where: { InsightMerger.isRepeat($0, new) }) { found.append(new) }
+            let checked = await check(reply.items, against: chapter, of: meeting, record: record)
+            refused += checked.refused
+            for new in checked.kept where !found.contains(where: { InsightMerger.isRepeat($0, new) }) { found.append(new) }
         }
 
         // "I will" can be seen without a model, so no promise has to depend on one
@@ -205,16 +252,19 @@ public struct MeetingAnalyst: Sendable {
                 found.append(new)
             }
         }
-        return found
+        return (found, refused)
     }
 
     private func check(_ items: [Item], against chapter: Chapter, of meeting: MeetingText,
-                       record: String) async -> (kept: [Insight], refused: Int) {
+                       record: String) async -> (kept: [Insight], refused: [String]) {
         var kept: [Insight] = [], doubtful: [Item] = []
         for item in items {
-            if let insight = verified(item, against: chapter, of: meeting) { kept.append(insight) } else if InsightKind(rawValue: item.kind) != nil { doubtful.append(item) }
+            if let insight = verified(item, against: chapter, of: meeting) { kept.append(insight) } else if InsightKind(rawValue: item.kind) != nil,
+                // One whose words are there was left out for another reason, and has no
+                // better words to find.
+                EvidenceMatcher.match(quote: item.quote, in: chapter.lines) == nil { doubtful.append(item) }
         }
-        guard !doubtful.isEmpty else { return (kept, 0) }
+        guard !doubtful.isEmpty else { return (kept, []) }
 
         // Most refusals are a real thing with a carelessly copied quote, so the model
         // is asked once more for the exact words. If they are not there either, there
@@ -223,7 +273,7 @@ public struct MeetingAnalyst: Sendable {
         let claims = doubtful.enumerated().map { "\($0 + 1). \($1.text) You wrote: \($1.quote)" }.joined(separator: "\n")
         let again = try? await model.ask(Quotes.self, system: Prompts.system, user: "\(record)\n\n\(Prompts.quoteAgain)\n\n\(claims)",
                                          schema: Prompts.quoteSchema, window: window)
-        var refused = doubtful.count
+        var refused = Set(doubtful.indices)
         for one in again?.quotes ?? [] where doubtful.indices.contains(one.number - 1) {
             var item = doubtful[one.number - 1]
             // A different quote only supports the claim if it is about the same thing.
@@ -231,10 +281,10 @@ public struct MeetingAnalyst: Sendable {
             item.quote = one.quote
             if let insight = verified(item, against: chapter, of: meeting) {
                 kept.append(insight)
-                refused -= 1
+                refused.remove(one.number - 1)
             }
         }
-        return (kept, refused)
+        return (kept, refused.sorted().map { doubtful[$0].text })
     }
 
     /// Whether a corrected quote is a correction, and not another sentence that
@@ -253,6 +303,8 @@ public struct MeetingAnalyst: Sendable {
               let evidence = EvidenceMatcher.match(quote: item.quote, in: chapter.lines) else { return nil }
         let cited = chapter.lines.indices.filter { evidence.lineIDs.contains(chapter.lines[$0].id) }
         guard let first = cited.first, let last = cited.last else { return nil }
+        // What is on a screen supports what is said about it. By itself it is not news.
+        if evidence.origin == .screen, !meeting.isSpokenAbout(evidence) { return nil }
 
         if kind == .commitment || kind == .decision, OrderToMachine.isOne(evidence.quote, in: chapter.lines[first...last].map(\.text).joined(separator: " ")) { return nil }
 
@@ -269,13 +321,14 @@ public struct MeetingAnalyst: Sendable {
         // Said in the quote or right beside it, or not said.
         var due = item.due?.trimmingCharacters(in: .whitespacesAndNewlines)
         let around = chapter.lines[max(0, first - 1)...min(chapter.lines.count - 1, last + 1)].map(\.text).joined(separator: " ")
-        if let phrase = due, !phrase.isEmpty, !Self.says(around, phrase) {
-            due = SpokenDate.phrase(in: chapter.lines[first...last].map(\.text).joined(separator: " "))
-        }
-        if due?.isEmpty == true { due = nil }
         let saidAt = meeting.date(of: evidence.start)
+        let isPromise = kind == .commitment, sentence = chapter.lines[first...last].map(\.text).joined(separator: " ")
+        if let phrase = due, !phrase.isEmpty, !Self.says(around, phrase) { due = SpokenDate.phrase(in: sentence, isPromise: isPromise) }
+        // Asked for a time, the model sometimes gives whatever stood beside the promise.
+        if let phrase = due, !SpokenDate.isAboutTime(phrase) { due = SpokenDate.phrase(in: evidence.quote, isPromise: isPromise) }
+        func day(_ phrase: String) -> Date? { SpokenDate.resolve(phrase, saidAt: saidAt, calendar: calendar, promisedIn: isPromise ? sentence : nil) }
         // "Before lunch" is an hour of a day that the same sentence names.
-        if let phrase = due, SpokenDate.resolve(phrase, saidAt: saidAt, calendar: calendar) == nil, let day = SpokenDate.phrase(in: evidence.quote) { due = day }
+        if let phrase = due, day(phrase) == nil, SpokenDate.week(phrase, saidAt: saidAt, calendar: calendar) == nil, let day = SpokenDate.phrase(in: evidence.quote, isPromise: isPromise) { due = day }
 
         // "Move the launch to Monday" rests on nothing when what was said was "we will not
         // move the launch to Monday". It is shown with the whole quote, as something to
@@ -283,7 +336,7 @@ public struct MeetingAnalyst: Sendable {
         let isDenied = (kind == .commitment || kind == .decision) && EvidenceMatcher.leftOutNot(item.quote, evidence)
         let certainty: Certainty = isDenied || chapter.lines[first...last].contains(where: \.isUnclear) ? .unclear : .likely
         return Insight(kind: kind, text: text, ownerID: owner, duePhrase: due,
-                       dueDate: due.flatMap { SpokenDate.resolve($0, saidAt: saidAt, calendar: calendar) },
+                       dueDate: due.flatMap(day),
                        evidence: [evidence], certainty: certainty)
     }
 
@@ -378,20 +431,29 @@ public struct MeetingAnalyst: Sendable {
 
     public static let nothing = "Nothing was decided or promised in this meeting."
 
+    static func unsure(_ count: Int) -> String {
+        count == 1 ? "Scribe found one thing that may matter, but is not sure it heard it right." : "Scribe found \(count) things that may matter, but is not sure it heard them right."
+    }
+
     /// Written from what was found and never from the meeting itself, so that it has
     /// nothing to misremember.
-    func brief(_ insights: [Insight], people: [SessionPerson]) async throws -> [BriefLine] {
+    func brief(_ insights: [Insight], people: [SessionPerson], refused: Int = 0) async throws -> [BriefLine] {
         // The user's own promises first, then what was settled, then the rest.
         let order: [InsightKind] = [.decision, .commitment, .risk, .openQuestion, .disagreement, .keyFact, .idea]
-        let ranked = insights.filter { $0.certainty != .unclear }.sorted { a, b in
+        let ranked = insights.filter { $0.certainty != .unclear && $0.isProminent }.sorted { a, b in
             func rank(_ insight: Insight) -> (Int, Int, TimeInterval) {
                 let mine = insight.kind == .commitment && people.first { $0.id == insight.ownerID }?.isUser == true
                 return (mine ? 0 : 1, order.firstIndex(of: insight.kind)!, insight.firstHeard)
             }
             return rank(a) < rank(b)
         }
-        guard ranked.contains(where: { [.decision, .commitment, .risk, .openQuestion].contains($0.kind) }) else {
-            return [BriefLine(text: Self.nothing, insightIDs: [])]
+        let weighty: Set<InsightKind> = [.decision, .commitment, .risk, .openQuestion]
+        guard ranked.contains(where: { weighty.contains($0.kind) }) else {
+            // "Nothing was decided" is a claim about the meeting, and it is only made when
+            // nothing stands against it.
+            let unsure = insights.filter { weighty.contains($0.kind) }
+            if !unsure.isEmpty { return [BriefLine(text: Self.unsure(unsure.count), insightIDs: unsure.map(\.id))] }
+            return [BriefLine(text: refused > 0 ? MeetingInsights.unproven(refused) : Self.nothing, insightIDs: [])]
         }
         struct Lines: Decodable { struct Line: Decodable { var text: String; var from: [Int] }; var lines: [Line] }
         let given = Array(ranked.prefix(40))
@@ -407,6 +469,18 @@ public struct MeetingAnalyst: Sendable {
         if !written.isEmpty { return Array(written) }
         // The findings themselves are a brief, if a plain one.
         return given.prefix(3).map { BriefLine(text: $0.text, insightIDs: [$0.id]) }
+    }
+
+    /// What to call it, from what it was about. `nil` when there is nothing good to call it.
+    func name(outline: Outline?, brief: [BriefLine]) async throws -> String? {
+        let parts = (outline?.parts ?? []).filter { !$0.isChat }.prefix(12).map { "- \($0.title): \($0.gist)" }
+        let lines = brief.filter { !$0.insightIDs.isEmpty }.map { "- \($0.text)" }
+        guard !parts.isEmpty || !lines.isEmpty else { return nil }
+        let source = "What it was about:\n\(parts.joined(separator: "\n"))\n\nWhat came of it:\n\(lines.joined(separator: "\n"))"
+        struct Reply: Decodable { var name: String }
+        let reply = try? await model.ask(Reply.self, system: Prompts.name, user: source, schema: Prompts.nameSchema, window: 4_096)
+        try Task.checkCancellation()
+        return reply.flatMap { MeetingName.accepted($0.name, from: source) }
     }
 
     /// No number, day or name that is not in what the sentence rests on.

@@ -17,21 +17,32 @@ public final class ThinkingQueue {
         case idle
         case reading(UUID, fraction: Double, label: String)
         case waitingForPower
+        /// Other programs have taken the memory.
+        case waitingForMemory
         /// Ollama or its model is missing, and what to do about it.
         case unavailable(Health)
         case failed(UUID, String)
     }
+
+    public var isReading: Bool { if case .reading = status { true } else { false } }
 
     public enum Reason: Hashable, Sendable { case recording, improving }
 
     public private(set) var status: Status = .idle
     public private(set) var pending: [UUID] = []
 
+    /// What the user has said about findings, asked for when a reading begins.
+    @ObservationIgnored public var taste: () -> Taste = { Taste() }
     @ObservationIgnored public var onFinished: (MeetingInsights) -> Void = { _ in }
     @ObservationIgnored private let log = Logger(subsystem: "com.scribe.app", category: "Thinking")
     @ObservationIgnored private var store: SessionStore
     @ObservationIgnored private var model: any ThinkingModel
     @ObservationIgnored private let hasPower: @Sendable () -> Bool
+    @ObservationIgnored private let hasRoom: @Sendable () -> Bool
+    /// Some Macs are always a little short of memory, and their meetings are read as well.
+    static let patience: TimeInterval = 1_800
+    @ObservationIgnored var now: () -> Date = { Date() }
+    @ObservationIgnored private var crowdedSince: Date?
     @ObservationIgnored private var held: Set<Reason> = []
     /// Meetings the user asked for by hand, which do not wait for a charger.
     @ObservationIgnored private var asked: Set<UUID> = []
@@ -39,10 +50,11 @@ public final class ThinkingQueue {
     @ObservationIgnored private var retry: Task<Void, Never>?
 
     public init(store: SessionStore, model: any ThinkingModel = OllamaClient(),
-                hasPower: @escaping @Sendable () -> Bool = PowerSource.isEnough) {
+                hasPower: @escaping @Sendable () -> Bool = PowerSource.isEnough, hasRoom: @escaping @Sendable () -> Bool = MemoryRoom.isCalm) {
         self.store = store
         self.model = model
         self.hasPower = hasPower
+        self.hasRoom = hasRoom
     }
 
     // MARK: Queue
@@ -112,6 +124,16 @@ public final class ThinkingQueue {
                 tryAgain(after: .seconds(300))
                 return
             }
+            if !asked.contains(id), !hasRoom() {
+                let since = crowdedSince ?? now()
+                crowdedSince = since
+                if now().timeIntervalSince(since) < Self.patience {
+                    status = .waitingForMemory
+                    tryAgain(after: .seconds(180))
+                    return
+                }
+            }
+            crowdedSince = nil
             pending.removeFirst()
             read(session)
             return
@@ -131,7 +153,7 @@ public final class ThinkingQueue {
     // MARK: One meeting
 
     private func read(_ session: Session) {
-        let id = session.id, folder = store.directory(for: id), model = model, insights = InsightStore(store: store)
+        let id = session.id, folder = store.directory(for: id), model = model, taste = taste(), insights = InsightStore(store: store)
         let notesURL = folder.appendingPathComponent("insights.partial.json")
         let deepURL = folder.appendingPathComponent("deep-transcript.json")
         status = .reading(id, fraction: 0, label: "Getting ready")
@@ -155,7 +177,7 @@ public final class ThinkingQueue {
             }
             let result: Result<MeetingInsights, any Error>
             do {
-                result = .success(try await Self.understand(session, with: model, notes: notesURL, deep: deepURL, progress: report))
+                result = .success(try await Self.understand(session, with: model, taste: taste, notes: notesURL, deep: deepURL, progress: report))
             } catch { result = .failure(error) }
 
             // Stopped, deleted or moved while it was reading. Whoever did that has
@@ -195,12 +217,15 @@ public final class ThinkingQueue {
     }
 
     /// Off the main actor: splitting and checking a two-hour meeting is real work.
-    private nonisolated static func understand(_ session: Session, with model: any ThinkingModel, notes: URL, deep: URL,
+    private nonisolated static func understand(_ session: Session, with model: any ThinkingModel, taste: Taste, notes: URL, deep: URL,
                                                progress: @escaping @Sendable (Double, String) -> Void) async throws -> MeetingInsights {
         let deepResult = (try? Data(contentsOf: deep)).flatMap { try? JSONDecoder().decode(DeepResult.self, from: $0) }
         let fingerprint = TranscriptIndex.fingerprint(of: session.transcript)
         let earlier = (try? Data(contentsOf: notes)).flatMap { try? JSONDecoder().decode(ReadingNotes.self, from: $0) }
-        return try await MeetingAnalyst(model: model).understand(
+        var analyst = MeetingAnalyst(model: model)
+        analyst.taste = taste
+        analyst.notes = NoteBook.load(from: notes.deletingLastPathComponent()).notes
+        return try await analyst.understand(
             MeetingText(session: session, deep: deepResult), id: session.id, fingerprint: fingerprint, notes: earlier,
             keep: { latest in
                 guard FileManager.default.fileExists(atPath: notes.deletingLastPathComponent().path) else { return }

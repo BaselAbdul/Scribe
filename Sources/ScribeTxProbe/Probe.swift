@@ -37,6 +37,10 @@ struct Probe {
             await ExitRaceProbe.run(arguments: arguments)
         }
 
+        if let mode = arguments.dropFirst().first, mode.hasPrefix("--meaning-") {
+            do { if mode == "--meaning-create" { try await MeaningProbe.create() } else if mode == "--meaning-ask" { try await MeaningProbe.ask(URL(fileURLWithPath: arguments[2]), arguments.dropFirst(3).filter { $0 != "quick" }.map { URL(fileURLWithPath: $0) }) } else { try await MeaningProbe.real(URL(fileURLWithPath: arguments[2], isDirectory: true), arguments[3]) }; exit(0) } catch { print("failed: \(error)"); exit(1) }
+        }
+
         // The gold set works on the library rather than on one file.
         if let mode = arguments.dropFirst().first, mode.hasPrefix("--gold-"), arguments.count > 2 {
             let folder = URL(fileURLWithPath: arguments[2], isDirectory: true)
@@ -44,6 +48,10 @@ struct Probe {
                 switch mode {
                 case "--gold-export": try GoldSet.export(to: folder)
                 case "--gold-score": try GoldSet.score(folder, name: arguments.count > 3 ? arguments[3] : "today")
+                case "--gold-ear": try GoldSet.earRound(folder, old: arguments[3], new: arguments[4], name: arguments[5])
+                case "--gold-echo": try GoldSet.echo(folder)
+                case "--gold-judge": try await BlindJudge.run(folder, old: arguments[3], new: arguments[4])
+                case "--gold-ear-result": GoldSet.earResult(folder)
                 case "--gold-real": await GoldSet.measureReal(Int(arguments[2]) ?? 1)
                 case "--gold-against": try await GoldSet.measureAgainst(folder, from: arguments.count > 3 ? Double(arguments[3]) ?? 60 : 60, seconds: arguments.count > 4 ? Double(arguments[4]) ?? 120 : 120)
                 case "--gold-today": try await GoldSet.hearToday(folder, way: arguments.count > 3 ? arguments[3] : "today")
@@ -59,11 +67,14 @@ struct Probe {
         if let mode = arguments.dropFirst().first, mode.hasPrefix("--mind"), arguments.count > 2 {
             let url = URL(fileURLWithPath: arguments[2])
             do {
+                if mode == "--mind-check" { MindProbe.check(url); exit(0) }
                 if mode == "--mind-real" {
                     try await MindProbe.runReal(url, arguments.dropFirst(3).compactMap(UUID.init(uuidString:)))
                 } else {
-                    let rest = arguments.dropFirst(3).filter { $0 != "joined" }
-                    try await MindProbe.run(url, model: rest.first ?? OllamaClient.defaultModel, together: arguments.contains("joined"))
+                    let given = arguments.dropFirst(2).filter { $0 != "joined" && !$0.contains("=") }
+                    func file(_ name: String) -> URL? { arguments.first { $0.hasPrefix(name + "=") }.map { URL(fileURLWithPath: String($0.dropFirst(name.count + 1))) } }
+                    try await MindProbe.run(given.filter { $0.hasSuffix(".txt") }.map { URL(fileURLWithPath: $0) }, model: given.first { !$0.hasSuffix(".txt") } ?? OllamaClient.defaultModel,
+                                            together: arguments.contains("joined"), against: file("against"), record: file("record"), keep: file("keep"), rejudge: file("rejudge"))
                 }
                 exit(0)
             } catch {

@@ -13,23 +13,20 @@ enum GoldRun {
         let wanted = only.map { Set($0.split(separator: ",").map(String.init)) }
         let clips = try JSONDecoder().decode([Clip].self, from: Data(contentsOf: gold.appendingPathComponent("gold.json")))
             .filter { wanted?.contains($0.clip) ?? true }
-        // "full" and "fitted" are read from the same preparation, so the only
-        // difference between them is the one being compared.
-        let names = name.split(separator: ",").map(String.init)
-        let engines = try await Engines.load(from: models)
+        let engines = try await Engines(models: models)
         let store = SessionStore(root: library)
         for clip in clips {
             note("clip \(clip.clip)")
-            let session = try store.load(id: clip.sessionID)
-            let pass = DeepPass(session: session, folder: store.directory(for: session.id), models: models,
+            var session = try store.load(id: clip.sessionID)
+            // For measuring what expected words do, helpful ones and others.
+            if let at = CommandLine.arguments.firstIndex(of: "--invited") { session.invited = CommandLine.arguments[at + 1].split(separator: ",").map(String.init) }
+            var pass = DeepPass(session: session, folder: store.directory(for: session.id), models: models,
                                 engines: engines, focus: clip.start...clip.start + clip.duration, report: { _, _ in })
+            if CommandLine.arguments.contains("--everything") { pass.everything = gold.appendingPathComponent("all-\(name)-\(clip.clip).json") }
             let prepared = try await pass.prepare()
             note(prepared.seconds.sorted { $0.value > $1.value }.prefix(2)
                 .map { String(format: "%@ %.0fs", $0.key, $0.value) }.joined(separator: ", "))
-            for name in names {
-            var chosen = engines
-            chosen.whisper.fullWindow = name != "fitted"
-            let result = try await pass.finish(prepared, with: chosen)
+            let result = try await pass.finish(prepared, with: engines)
             // Added to rather than replaced, so clips can be done a few at a time.
             let output = gold.appendingPathComponent("heard-\(name).json")
             var heard = (try? JSONDecoder().decode([String: [Turn]].self, from: Data(contentsOf: output))) ?? [:]
@@ -42,7 +39,6 @@ enum GoldRun {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(heard).write(to: output, options: .atomic)
-            }
         }
     }
 }

@@ -36,7 +36,7 @@ struct LibrarySpeedTests {
         for n in 0..<count {
             try store.save(Session(title: "Meeting \(n)", createdAt: Date(timeIntervalSince1970: 1_780_000_000 + Double(n)), duration: 60, tracks: [], transcript: [TranscriptSegment(text: "we ship on friday", startMediaTime: 1, endMediaTime: 3, source: .microphone)]))
         }
-        let defaults = try #require(UserDefaults(suiteName: "library-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults(suiteName: "\(NSTemporaryDirectory())library-\(UUID().uuidString)"))
         return (RecordingEngine(settings: Settings(defaults: defaults), store: store, support: root.appendingPathComponent("Support")), store, root)
     }
 

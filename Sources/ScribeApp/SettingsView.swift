@@ -31,7 +31,7 @@ struct SettingsView: View {
             case .screen: "Screen"
             case .transcription: "Transcription"
             case .vocabulary: "Vocabulary"
-            case .chatGPT: "ChatGPT"
+            case .chatGPT: "AI Apps"
             case .storage: "Storage"
             }
         }
@@ -123,15 +123,15 @@ struct AudioSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Record microphone", isOn: Binding(
+                Toggle("Record my voice", isOn: Binding(
                     get: { engine.settings.micEnabled },
                     set: { engine.settings.micEnabled = $0 }))
 
-                Picker("Input device", selection: Binding(
+                Picker("Microphone", selection: Binding(
                     get: { engine.settings.preferredMicDeviceUID },
                     set: { engine.settings.preferredMicDeviceUID = $0 }
                 )) {
-                    Text("System default").tag(String?.none)
+                    Text("The one my Mac uses").tag(String?.none)
                     ForEach(engine.inputDevices) { device in
                         Text(device.name).tag(String?.some(device.uid))
                     }
@@ -142,13 +142,13 @@ struct AudioSettings: View {
                     get: { Double(engine.settings.micGain) },
                     set: { engine.settings.micGain = Float($0) }
                 ), in: 0...2) {
-                    Text("Microphone level")
+                    Text("My volume")
                 }
                 .disabled(!engine.settings.micEnabled)
             }
 
             Section {
-                Toggle("Record system audio", isOn: Binding(
+                Toggle("Record the others", isOn: Binding(
                     get: { engine.settings.systemAudioEnabled },
                     set: { engine.settings.systemAudioEnabled = $0 }))
 
@@ -156,14 +156,12 @@ struct AudioSettings: View {
                     get: { Double(engine.settings.systemAudioGain) },
                     set: { engine.settings.systemAudioGain = Float($0) }
                 ), in: 0...2) {
-                    Text("System audio level")
+                    Text("Their volume")
                 }
                 .disabled(!engine.settings.systemAudioEnabled)
             } footer: {
-                Text("System audio captures the other participants in a call. "
-                     + "Both sources are also saved as separate files, so either "
-                     + "can be recovered on its own.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Your Mac's sound is how Scribe hears the others in a call. Each side is also saved by itself.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -180,18 +178,18 @@ struct RecordingSettings: View {
             Section {
                 // `nil`, not zero, is what the engine reads as "no timer": it
                 // schedules an auto-stop only when a limit is present.
-                Picker("Auto-stop", selection: Binding(
+                Picker("Stop by itself", selection: Binding(
                     get: { engine.settings.autoStopAfter },
                     set: { engine.settings.autoStopAfter = $0 }
                 )) {
-                    Text("Off").tag(TimeInterval?.none)
+                    Text("Never").tag(TimeInterval?.none)
                     Text("After 15 minutes").tag(TimeInterval?.some(900))
                     Text("After 30 minutes").tag(TimeInterval?.some(1_800))
                     Text("After 1 hour").tag(TimeInterval?.some(3_600))
                     Text("After 2 hours").tag(TimeInterval?.some(7_200))
                 }
 
-                Picker("Segment length", selection: Binding(
+                Picker("Save for good every", selection: Binding(
                     get: { engine.settings.segmentDuration },
                     set: { engine.settings.segmentDuration = $0 }
                 )) {
@@ -203,35 +201,32 @@ struct RecordingSettings: View {
                     get: { engine.settings.bitRatePerSource },
                     set: { engine.settings.bitRatePerSource = $0 }
                 )) {
-                    Text("Voice (32 kbps)").tag(32_000)
-                    Text("Standard (64 kbps)").tag(64_000)
-                    Text("High (128 kbps)").tag(128_000)
+                    Text("Small files").tag(32_000)
+                    Text("Standard").tag(64_000)
+                    Text("Best").tag(128_000)
                 }
-                Toggle("Keep individual segments after joining", isOn: Binding(
+                Toggle("Also keep the single pieces", isOn: Binding(
                     get: { engine.settings.keepSegmentsAfterConcat },
                     set: { engine.settings.keepSegmentsAfterConcat = $0 }))
             } footer: {
-                Text("With auto-stop off, a recording runs until you stop it. "
-                     + "Audio is written in rolling segments so a crash costs at "
-                     + "most the last segment. They are joined losslessly when "
-                     + "you stop.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("If your Mac loses power in the middle of a meeting, only what came after the last save is lost. A piece is put together with the rest when you stop.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
 
             Section {
-                LabeledContent("Warn below") {
+                LabeledContent("Warns you below") {
                     Text(ByteCountFormatter.string(
                         fromByteCount: engine.settings.diskWarningBytes, countStyle: .file))
                 }
-                LabeledContent("Pause below") {
+                LabeledContent("Pauses below") {
                     Text(ByteCountFormatter.string(
                         fromByteCount: engine.settings.diskCriticalBytes, countStyle: .file))
                 }
             } header: {
-                Text("Disk guard")
+                Text("When the disk is nearly full")
             } footer: {
-                Text("Recording pauses rather than failing when the disk is nearly full.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("A full disk would end a recording. A pause does not.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -244,12 +239,13 @@ struct TranscriptionSettings: View {
 
     var body: some View {
         Form {
+            EarTestSection()
             Section {
-                Toggle("Transcribe while recording", isOn: Binding(
+                Toggle("Write while recording", isOn: Binding(
                     get: { engine.settings.liveTranscriptionEnabled },
                     set: { engine.settings.liveTranscriptionEnabled = $0 }))
 
-                Picker("Transcribe from", selection: Binding(
+                Picker("Listen to", selection: Binding(
                     get: { engine.settings.transcriptionSource },
                     set: { engine.settings.transcriptionSource = $0 }
                 )) {
@@ -258,15 +254,12 @@ struct TranscriptionSettings: View {
                     }
                 }
             } footer: {
-                Text("The microphone track is the default rather than the mix: the mix "
-                     + "carries system audio at whatever level you set, and the other "
-                     + "participants coming back out of your speakers makes a "
-                     + "recogniser's job harder, not easier.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("“Both sides” writes down the whole call. Choose one side only if you never want to read the other.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
 
             Section {
-                Picker("Engine", selection: Binding(
+                Picker("Written by", selection: Binding(
                     get: { engine.settings.transcriptionEngine },
                     set: { engine.settings.transcriptionEngine = $0 }
                 )) {
@@ -279,11 +272,11 @@ struct TranscriptionSettings: View {
                 // times here, so the trade-off the user is looking at is the
                 // one the engine actually documents.
                 Text(engine.settings.transcriptionEngine.explanation)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
 
             Section {
-                Picker("Script for ambiguous speech", selection: Binding(
+                Picker("Write Urdu and Hindi in", selection: Binding(
                     get: { engine.settings.scriptPreference },
                     set: { engine.settings.scriptPreference = $0 }
                 )) {
@@ -296,29 +289,24 @@ struct TranscriptionSettings: View {
                     get: { engine.settings.languageSwitchAgreements },
                     set: { engine.settings.languageSwitchAgreements = $0 }
                 ), in: 1...4) {
-                    LabeledContent("Utterances before a language switch") {
+                    LabeledContent("Sentences before the language changes") {
                         Text("\(engine.settings.languageSwitchAgreements)")
                             .monospacedDigit()
                     }
                 }
             } footer: {
-                Text("Hindi and Urdu are largely the same spoken language written in "
-                     + "different scripts, so this is the tiebreak for speech that is "
-                     + "genuinely either — not a translation setting, and it never "
-                     + "changes the words. Requiring more agreeing utterances makes the "
-                     + "language less twitchy but slower to follow you mid-sentence.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Spoken Urdu and Hindi are mostly the same, so you choose the letters. It never changes the words. With more sentences before a change, Scribe follows you more slowly and makes fewer wrong turns.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
 
             Section {
-                DisclosureGroup("Whisper models") {
+                DisclosureGroup("Speech models") {
                     ModelManagementView()
                         .padding(.vertical, 8)
                 }
             } footer: {
-                Text("Native Nastaliq and Devanagari need a downloaded model. "
-                     + "Everything runs offline once one is installed.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Without one, Urdu and Hindi are written in Roman letters. With one, everything works without internet.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

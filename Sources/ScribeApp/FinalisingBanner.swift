@@ -14,10 +14,9 @@ import SwiftUI
 ///
 /// The wording is deliberate on two counts. It leads with the audio being saved,
 /// because that is the fact a user who has just recorded a meeting actually wants
-/// and the only one worth interrupting them with. And it names the current phase
-/// rather than showing a bare spinner, because "converting to native script — 12
-/// left" is a thing a person can wait for, and an indeterminate spinner after a
-/// meeting is a thing a person force-quits.
+/// and the only one worth interrupting them with. And it says how much is left rather
+/// than showing a bare spinner, because "12 lines to go" is a thing a person can wait
+/// for, and an indeterminate spinner after a meeting is a thing a person force-quits.
 @MainActor
 struct FinalisingBanner: View {
 
@@ -28,7 +27,6 @@ struct FinalisingBanner: View {
     }
 
     private var detail: String {
-        let phase = engine.finalisingDescription ?? "Working"
-        return "\(phase). You can close this window or start another."
+        (engine.finalisingDescription.map { $0 + ". " } ?? "") + "You can close this window or start another recording."
     }
 }

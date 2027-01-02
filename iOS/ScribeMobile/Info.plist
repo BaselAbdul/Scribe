@@ -24,7 +24,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Basel AbdulMajid</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<!-- Driven by CURRENT_PROJECT_VERSION rather than written out, because
 	     Scripts/ios-install.sh has to bump it on every reinstall: iOS keeps the
 	     old bundle when the version has not moved, so a re-signed build would

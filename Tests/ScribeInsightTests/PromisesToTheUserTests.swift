@@ -13,11 +13,12 @@ struct PromisesToTheUserTests {
         }
     }
 
-    /// Three ways out of this app: the model on this Mac, the user's own other device,
-    /// and downloading a speech model that was asked for.
+    /// Four ways out of this app: the model on this Mac, the user's own other device,
+    /// downloading a model that was asked for, and the look for a newer Scribe, once the user
+    /// has said yes to it.
     @Test("Nothing else opens a connection")
     func network() {
-        let allowed: Set<String> = ["OllamaClient.swift", "LinkWire.swift", "LinkServer.swift", "LinkClient.swift", "WhisperModelStore.swift"]
+        let allowed: Set<String> = ["OllamaClient.swift", "LinkWire.swift", "LinkServer.swift", "LinkClient.swift", "WhisperModelStore.swift", "UpdateViews.swift"]
         let words = ["URLSession(", "URLSession.shared", "NWConnection(", "NWListener(", "NWBrowser(", "CFSocket", "CFStreamCreatePair", "URLRequest("]
         let found = Self.files(["Sources", "iOS", "Deep/Sources"]).filter { file in words.contains { file.text.contains($0) } }.map(\.name)
         #expect(!found.isEmpty, "the search itself is broken")
@@ -28,6 +29,14 @@ struct PromisesToTheUserTests {
     func sending() {
         let words = ["MFMailCompose", "MFMessageCompose", "NSSharingService(named: .composeEmail", "SMTP", "sendmail", "NSAppleScript("]
         #expect(Self.files(["Sources", "iOS"]).filter { file in words.contains { file.text.contains($0) } }.map(\.name) == [])
+    }
+
+    @Test("The look for a newer Scribe asks one address, and carries nothing")
+    func updates() {
+        let files = Self.files(["Sources/ScribeApp", "Sources/ScribeCore"]), look = files.first { $0.name == "UpdateViews.swift" }!.text, facts = files.first { $0.name == "Update.swift" }!.text
+        #expect(look.components(separatedBy: "URLRequest(").count == 2 && look.contains("URLRequest(url: Update.address,") && !look.contains("http:") && !look.contains("https:"))
+        #expect(!look.contains("httpBody") && !look.contains("httpMethod") && !look.contains("URLQueryItem"))
+        #expect(facts.contains(#"address = URL(string: "https://api.github.com/repos/BaselAbdul/Scribe/releases/latest")"#))
     }
 
     @Test("The model is only ever asked on this Mac")

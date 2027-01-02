@@ -27,7 +27,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Basel AbdulMajid</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<!-- Driven by CURRENT_PROJECT_VERSION, and it has to move in step with the
 	     phone app's: watchOS refuses to install a watch app whose version does
 	     not match the containing iOS app, so Scripts/ios-install.sh passes one

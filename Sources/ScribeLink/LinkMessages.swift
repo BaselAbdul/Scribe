@@ -65,7 +65,7 @@ public struct LinkManifest: Codable, Sendable, Equatable {
     /// going to be written anywhere.
     public static func isAllowed(_ name: String) -> Bool {
         guard name.count <= 100, !name.hasPrefix("."), name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_. ".contains($0)) }) else { return false }
-        return name == "session.json" || name.hasSuffix(".m4a")
+        return name == "session.json" || name == "notes.json" || name.hasSuffix(".m4a")
     }
 
     static func checksum(of url: URL) throws -> String {
@@ -85,15 +85,18 @@ public struct LinkResult: Codable, Sendable, Equatable {
     /// `session.json` as it is on the Mac.
     public var session: Data
     public var insights: Data?
+    /// What the user wrote down during it. Absent from a Mac that does not know about notes.
+    public var notes: Data?
     /// The recording was deleted there.
     public var isGone: Bool { session.isEmpty }
     public static func gone(_ id: UUID) -> LinkResult { LinkResult(id: id, stamp: "", session: Data(), insights: nil) }
 
-    public init(id: UUID, stamp: String, session: Data, insights: Data?) {
+    public init(id: UUID, stamp: String, session: Data, insights: Data?, notes: Data? = nil) {
         self.id = id
         self.stamp = stamp
         self.session = session
         self.insights = insights
+        self.notes = notes
     }
 }
 

@@ -64,13 +64,13 @@ struct SecondOpinionCard: View {
         if let found = assistant.suggestions(for: session) {
             VStack(alignment: .leading, spacing: Space.medium) {
                 Label("Second opinion", systemImage: "arrow.up.forward.app").sectionTitle()
-                Text(found.review.summary(from: found.from)).font(.system(size: 14, weight: .medium))
+                Text(found.review.summary(from: found.from)).font(.sized(14, weight: .medium))
                 if found.review.refused > 0 {
                     Text(found.review.refused == 1 ? "1 more was left out, because its words were never said." : "\(found.review.refused) more were left out, because their words were never said.").quiet()
                 }
                 ForEach(found.review.new) { insight in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(insight.text).font(.system(size: 14))
+                        Text(insight.text).font(.sized(14))
                         if let evidence = insight.evidence.first { ProofLine(evidence, actions: assistant.actions(for: session)) }
                         Button("Add to Summary") { assistant.accept(insight, in: session.id) }
                     }

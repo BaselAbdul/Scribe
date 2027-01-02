@@ -30,6 +30,23 @@ struct WordScoreTests {
         #expect(Scoring.words(reference: "یہ ضروری ہے", heard: "यह ज़रूरी है").errorRate == 0)
     }
 
+    /// One recogniser writes Urdu letters and was forgiven its spelling. Another writes Hindi
+    /// letters, as the truth does, and a dot missing under one of them was a wrong word. So
+    /// the better ear came out as the worse one.
+    @Test("Spelling in Hindi letters is forgiven as it is in Urdu ones")
+    func sameRuleForAll() {
+        for heard in ["तनख़्वाह ज़रूरी है", "तनख्वाह जरूरी है", "تنخواہ ضروری ہے"] { #expect(Scoring.words(reference: "तनख़्वाह ज़रूरी है", heard: heard).errorRate == 0, "\(heard)") }
+        #expect(Scoring.words(reference: "तनख़्वाह ज़रूरी है", heard: "तनहा ज़रूरी है").substituted == 1)
+    }
+
+    @Test("Where a word is split is spelling too")
+    func splits() {
+        #expect(Scoring.words(reference: "उनको लिख कर दूँगा", heard: "ان کو لکھ کر دوں گا").errorRate == 0)
+        #expect(Scoring.words(reference: "ان کو", heard: "उनको").errorRate == 0)
+        #expect(Scoring.words(reference: "the work place", heard: "the workplace").errorRate == 0)
+        #expect(Scoring.words(reference: "ان کو کل", heard: "उनको").missing == 1)
+    }
+
     @Test("Two Urdu keyboards spell one word two ways")
     func letterFormsAreEqual() {
         #expect(Scoring.words(reference: "یہ کل", heard: "يه كل").errorRate == 0)

@@ -22,7 +22,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Basel AbdulMajid</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<!-- Has to move in step with the watch app and the phone app: watchOS
 	     validates the whole nested set on install, and a mismatch is refused on
 	     the phone where this script cannot see it. -->

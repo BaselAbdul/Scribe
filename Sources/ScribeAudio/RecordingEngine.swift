@@ -200,6 +200,27 @@ public final class RecordingEngine {
     public private(set) var isFinalisingTranscript = false {
         didSet { updateDeepTranscriptHold() }
     }
+    /// Which side was sounding at each moment of the recording that is running, or ran last.
+    private let liveSides = OSAllocatedUnfairLock(initialState: WhoSpoke())
+
+    /// Who said each of these lines of the live text.
+    public func liveSpeakers(of segments: [TranscriptSegment]) -> [Speaker] {
+        let sides = liveSides.withLock { $0 }
+        return sides.speakers(segments.map { ($0.startMediaTime, $0.endMediaTime) })
+    }
+
+    /// The live text with its sides, where there were two. A promise is then yours or somebody
+    /// else's from the start, also when nobody listens to the recording a second time.
+    private func withSides(_ segments: [TranscriptSegment]) -> [TranscriptSegment] {
+        let speakers = liveSpeakers(of: segments)
+        guard segments.allSatisfy({ $0.source == .mixed }), speakers.contains(.you), speakers.contains(.others) else { return segments }
+        return zip(segments, speakers).map { segment, speaker in
+            var segment = segment
+            switch speaker { case .you: segment.source = .microphone; case .others: segment.source = .systemAudio; case .unattributed: break }
+            return segment
+        }
+    }
+
     /// What the finalisation is doing, for the UI to show verbatim.
     public private(set) var finalisingDescription: String?
     /// The session being finalised, so a sessions list can mark the right row.
@@ -232,6 +253,12 @@ public final class RecordingEngine {
 
     /// Improves finished recordings, and gets out of the way of new ones.
     public private(set) var deepTranscripts: DeepTranscriptRunner?
+    /// Old meetings, brought up to date while nobody needs the Mac.
+    public private(set) var catchUp: CatchUp?
+    /// Whether a meeting is being read, which is not done beside listening.
+    @ObservationIgnored public var isReading: () -> Bool = { false }
+    /// Whether the Mac is on its charger.
+    @ObservationIgnored public var isCharging: () -> Bool = { false }
     #endif
 
     /// What somebody who wants to read finished meetings needs to know. Plain
@@ -373,7 +400,20 @@ public final class RecordingEngine {
                 .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Scribe/Models", isDirectory: true),
             onReplaced: { [weak self] in self?.upsert($0) })
-        deepTranscripts?.onSettled = { [weak self] in self?.onMeetingReady($0) }
+        deepTranscripts?.onSettled = { [weak self] in
+            self?.onMeetingReady($0)
+            self?.catchUp?.settled($0)
+        }
+        // A summary of what was heard live is worth having until then. It is made again when
+        // there are better words.
+        deepTranscripts?.onPostponed = { [weak self] in self?.onMeetingReady($0) }
+        catchUp = CatchUp(isFree: { [weak self] in
+            // Ten minutes without a key or the mouse.
+            self?.isCharging() == true && CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) >= 600
+        }, isBusy: { [weak self] in
+            guard let self, let runner = self.deepTranscripts else { return true }
+            return self.state != .idle || runner.isWorking || !runner.pending.isEmpty || self.isReading()
+        }, start: { [weak self] in self?.deepTranscripts?.enqueue($0, asked: true) })
 
         let channel = ControlChannel(engine: self, directory: store.root)
         channel.startIfEnabled()
@@ -773,11 +813,15 @@ public final class RecordingEngine {
         if settings.calendarNaming, startOptions.origin != .alwaysListening {
             calendarTitle = calendarTitles.title(at: Date())
         }
-        let session = Session(title: calendarTitle,
+        var session = Session(title: calendarTitle,
                               timerLimit: settings.autoStopAfter,
                               captureProfile: currentCaptureProfile,
                               origin: startOptions.origin,
                               titleSource: calendarTitle == nil ? .automatic : .calendar)
+        if calendarTitle != nil {
+            let invited = calendarTitles.invited(at: Date())
+            if !invited.isEmpty { session.invited = invited }
+        }
         do {
             try store.createDirectory(for: session.id)
         } catch {
@@ -793,6 +837,12 @@ public final class RecordingEngine {
         // not recording their own voice, which is the exact failure this
         // feature is supposed to make visible rather than cause.
         resetMicrophoneState()
+        trackNotice = nil
+        #if os(macOS)
+        trackHealth = TrackHealth(expectsOthers: settings.systemAudioEnabled && !startOptions.microphoneOnly)
+        #else
+        trackHealth = TrackHealth(expectsOthers: false)
+        #endif
 
         #if os(iOS)
         interruptions = []
@@ -886,7 +936,16 @@ public final class RecordingEngine {
             mixer.onMixedFrames = { samples, frames, channels in
                 guard sink.writesEnabled else { return }
                 sink.mixedRecorder?.write(samples, frames: frames, channels: channels)
-                if mixedFeedsTranscription {
+            }
+            if mixedFeedsTranscription {
+                let sides = liveSides
+                sides.withLock { $0 = WhoSpoke() }
+                mixer.onSides = { you, others in
+                    guard sink.writesEnabled else { return }
+                    sides.withLock { $0.add(you: you, others: others) }
+                }
+                mixer.onFramesForListening = { samples, frames, channels in
+                    guard sink.writesEnabled else { return }
                     coordinator.consumeCaptureFrames(samples, frames: frames, channels: channels)
                 }
             }
@@ -918,6 +977,7 @@ public final class RecordingEngine {
                 }
                 #else
                 let capture = MicCapture()
+                listen(to: capture)
                 try capture.start(deviceUID: settings.preferredMicDeviceUID,
                                   handler: micHandler)
                 micCapture = capture
@@ -1322,7 +1382,7 @@ public final class RecordingEngine {
         }
         isFinalisingTranscript = true
         finalisingSessionID = session.id
-        finalisingDescription = "Finishing the transcript…"
+        finalisingDescription = nil
 
         transcriptFinalisationTask = Task { [weak self] in
             guard let self else { return }
@@ -1332,10 +1392,7 @@ public final class RecordingEngine {
                 while let self, self.isFinalisingTranscript {
                     if let phase = self.transcription.finishPhase {
                         let pending = self.transcription.finishPendingCorrections
-                        let name = phase.rawValue.prefix(1).uppercased() + phase.rawValue.dropFirst()
-                        self.finalisingDescription = pending > 0
-                            ? "\(name) — \(pending) left"
-                            : name
+                        self.finalisingDescription = pending > 0 ? "\(pending) \(pending == 1 ? "line" : "lines") to go" : phase.explanation
                     }
                     try? await Task.sleep(for: .milliseconds(200))
                 }
@@ -1346,7 +1403,7 @@ public final class RecordingEngine {
             // Read again rather than carried through the wait. It may have been renamed
             // meanwhile, and it may have been deleted.
             var finished = (try? self.store.load(id: session.id)) ?? session
-            finished.transcript = words
+            finished.transcript = self.withSides(words)
             if FileManager.default.fileExists(atPath: self.store.directory(for: session.id).path) {
                 do {
                     try self.store.save(finished)
@@ -1372,6 +1429,14 @@ public final class RecordingEngine {
     /// Says who a voice in a recording belongs to.
     public func namePerson(_ personID: String, as name: String, in id: UUID) {
         change(id) { $0.namePerson(personID, as: name) }
+    }
+
+    /// The transcript from before the last change, in place of the one there is.
+    public func putBackTranscript(of id: UUID) {
+        guard id != currentSession?.id || state == .idle else { return }
+        do { if let session = try store.putBackTranscript(of: id) { upsert(session) } } catch {
+            lastError = "The earlier transcript could not be put back, so nothing was changed: \(error.localizedDescription)"
+        }
     }
 
     /// Changes a saved recording, starting from what is on disk now.
@@ -1699,11 +1764,17 @@ public final class RecordingEngine {
     public struct MeetingOffer: Identifiable, Sendable, Equatable {
         public let call: MeetingCall
         public let appName: String
+        /// What the calendar has for this moment.
+        public var title: String?
+        /// Seconds until it records by itself. `nil` when it waits to be told.
+        public var startsIn: Int?
         public var id: String { "\(call.bundleIdentifier)-\(call.startedAt.timeIntervalSince1970)" }
     }
 
     private let meetingMonitor = MeetingMonitor()
     private var meetingPolicy = MeetingPromptPolicy()
+    private var autoStart: AutoStart?
+    private var autoStartTimer: Timer?
 
     // MARK: - Screen text
 
@@ -1872,6 +1943,7 @@ public final class RecordingEngine {
     public func refreshMeetingDetection() {
         guard settings.meetingDetection != .off else {
             meetingMonitor.stop()
+            endAutoStart()
             meetingOffer = nil
             return
         }
@@ -1884,14 +1956,14 @@ public final class RecordingEngine {
         let decision = meetingPolicy.decide(call: call,
                                             watchedApps: settings.meetingApps,
                                             response: settings.meetingDetection,
-                                            isRecording: state != .idle)
+                                            isRecording: state != .idle,
+                                            hasOffer: meetingOffer != nil || autoStart != nil)
         switch decision {
         case .ignore(let reason):
             log.debug("meeting offer skipped for \(call.bundleIdentifier, privacy: .public): \(reason, privacy: .public)")
         case .startRecording(let app):
-            log.notice("auto-starting for \(app.bundleIdentifier, privacy: .public)")
-            statusMessage = "Started recording because \(app.name) opened the microphone."
-            startForMeeting(app)
+            log.notice("about to record \(app.bundleIdentifier, privacy: .public)")
+            countDown(to: app, call: call)
         case .prompt(let app):
             log.notice("offering to record \(app.bundleIdentifier, privacy: .public)")
             // The offer names the app the user recognises and is keyed to it,
@@ -1899,14 +1971,52 @@ public final class RecordingEngine {
             meetingOffer = MeetingOffer(
                 call: MeetingCall(bundleIdentifier: app.bundleIdentifier,
                                   startedAt: call.startedAt),
-                appName: app.name)
+                appName: app.name, title: calendarTitleNow())
         }
+    }
+
+    private func calendarTitleNow() -> String? { settings.calendarNaming ? calendarTitles.title(at: Date()) : nil }
+
+    /// Gives the user a few seconds to say no before it records by itself.
+    private func countDown(to app: MeetingApp, call: MeetingCall) {
+        autoStart = AutoStart(app: app, at: Date())
+        let title = calendarTitleNow()
+        autoStartTimer?.invalidate()
+        autoStartTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.stepAutoStart(call, title) } }
+        stepAutoStart(call, title)
+    }
+
+    private func stepAutoStart(_ call: MeetingCall, _ title: String?) {
+        guard var auto = autoStart, state == .idle else { return endAutoStart() }
+        let users = MeetingMonitor.processesUsingMicrophone()
+        let step = auto.step(now: Date(), isUsingMicrophone: users.contains { MeetingDetection.match($0, in: [auto.app]) != nil })
+        autoStart = auto
+        switch step {
+        case .wait: break
+        case .countdown(let seconds):
+            meetingOffer = MeetingOffer(call: MeetingCall(bundleIdentifier: auto.app.bundleIdentifier, startedAt: call.startedAt), appName: auto.app.name, title: title, startsIn: seconds)
+        case .giveUp:
+            meetingOffer = nil
+            endAutoStart()
+        case .record:
+            meetingOffer = nil
+            endAutoStart()
+            statusMessage = "Recording by itself, because \(auto.app.name) opened the microphone."
+            startForMeeting(auto.app)
+        }
+    }
+
+    private func endAutoStart() {
+        autoStart = nil
+        autoStartTimer?.invalidate()
+        autoStartTimer = nil
     }
 
     /// Takes the offer up. The offer clears either way, because a prompt that
     /// survives being answered is the thing that makes people stop reading them.
     public func acceptMeetingOffer() {
         guard let offer = meetingOffer else { return }
+        endAutoStart()
         meetingOffer = nil
         startForMeeting(MeetingApp(bundleIdentifier: offer.call.bundleIdentifier,
                                    name: offer.appName))
@@ -1926,12 +2036,14 @@ public final class RecordingEngine {
     }
 
     public func declineMeetingOffer() {
+        endAutoStart()
         meetingOffer = nil
     }
 
     /// Declines and stops offering for this app. The escape hatch for a browser
     /// on the list that opens the microphone for things that are not meetings.
     public func declineMeetingOfferAndSilenceApp() {
+        endAutoStart()
         if let offer = meetingOffer {
             meetingPolicy.silence(offer.call.bundleIdentifier)
             statusMessage = "Scribe will not offer to record \(offer.appName) again "
@@ -2485,6 +2597,7 @@ public final class RecordingEngine {
     public func deleteSession(_ id: UUID) {
         #if os(macOS)
         deepTranscripts?.forget(id)
+        catchUp?.forget(id)
         onDeleted(id)
         #endif
         try? store.delete(id: id)
@@ -2517,6 +2630,7 @@ public final class RecordingEngine {
         for id in doomed {
             #if os(macOS)
             deepTranscripts?.forget(id)
+            catchUp?.forget(id)
             onDeleted(id)
             #endif
             do {
@@ -2560,6 +2674,7 @@ public final class RecordingEngine {
     public func discardSession(_ id: UUID, reason: String) {
         #if os(macOS)
         deepTranscripts?.forget(id)
+        catchUp?.forget(id)
         onDeleted(id)
         #endif
         do {
@@ -2580,6 +2695,14 @@ public final class RecordingEngine {
         // Marks the title as the user's, which is what stops anything deriving
         // over the top of it later.
         session.titleSource = .user
+        try? store.save(session)
+        upsert(session)
+    }
+
+    /// Names a meeting after what it was about, while it still has the name that the clock gave it.
+    public func nameAfterContent(_ id: UUID, _ title: String) {
+        guard id != currentSession?.id || state == .idle, var session = try? store.load(id: id), session.isUnnamed else { return }
+        session.title = title
         try? store.save(session)
         upsert(session)
     }
@@ -2665,6 +2788,25 @@ public final class RecordingEngine {
         }
     }
 
+    /// What is wrong with one side of the recording, while it can still be put right.
+    public private(set) var trackNotice: TrackHealth.Notice?
+    private var trackHealth: TrackHealth?
+    /// A notification, because in a call it is the call that is on the screen.
+    public var trackNoticePresenter: (@MainActor (TrackHealth.Notice) -> Void)?
+
+    public func dismissTrackNotice() { trackNotice = nil }
+
+    private func watchTracks(_ levels: AudioMixer.Levels) {
+        guard state == .recording, var health = trackHealth else { return }
+        let new = health.take(you: levels.micRMS, others: levels.systemRMS, isMuted: isMicrophoneMuted || !settings.micEnabled, at: ProcessInfo.processInfo.systemUptime)
+        if let new {
+            log.notice("one side is silent: \(new.rawValue, privacy: .public)")
+            trackNotice = new
+            trackNoticePresenter?(new)
+        } else if health.current == nil, trackHealth?.current != nil { trackNotice = nil }
+        trackHealth = health
+    }
+
     private func tickUI() {
         mediaElapsed = timeline.mediaElapsed()
         wallElapsed = timeline.wallElapsed()
@@ -2676,6 +2818,7 @@ public final class RecordingEngine {
             systemLevel = max(levels.systemRMS * 3.0, systemLevel * 0.75)
             micLevel = min(1, micLevel)
             systemLevel = min(1, systemLevel)
+            watchTracks(levels)
         }
 
         micCallbacks = micCapture?.callbackCount ?? 0
@@ -3310,6 +3453,19 @@ public final class RecordingEngine {
         micRetryTimer = nil
     }
 
+    #if os(macOS)
+    /// Hears from a capture that the system stopped and that could not open its device again.
+    private func listen(to capture: MicCapture) {
+        capture.onLost = { [weak self, weak capture] in
+            Task { @MainActor in
+                guard let self, let capture, self.micCapture === capture else { return }
+                self.isMicrophoneCaptureLive = false
+                self.handleMicrophoneEvent(.captureFailed)
+            }
+        }
+    }
+    #endif
+
     /// Stops and restarts microphone capture around the same sink, so the
     /// recording continues into the same files.
     ///
@@ -3370,6 +3526,9 @@ public final class RecordingEngine {
                                                ? .permissionRevoked : .captureFailed)
                 } else {
                     self.micCapture = capture
+                    #if os(macOS)
+                    self.listen(to: capture)
+                    #endif
                     self.micCallbacks = 0
                     self.micRestarts += 1
                     self.isMicrophoneCaptureLive = true
@@ -3382,6 +3541,24 @@ public final class RecordingEngine {
                 }
             }
         }
+    }
+
+    /// Everything that must be on disk before the process may end. The app and the recording tests
+    /// both quit through this.
+    ///
+    /// Bounded so a stuck finalisation cannot wedge the quit. Two waits, because two different
+    /// things are at stake. The audio must be on disk before the process exits, and that is what
+    /// the first loop covers: it is quick and it is not optional. The transcript's native-script
+    /// pass is a refinement of a session that is already saved and playable, so it gets a generous
+    /// but firm budget, and quitting inside it costs at worst some romanized text that
+    /// re-transcribing the session recovers.
+    public func finishBeforeQuitting() async {
+        if state.canStop { stop() }
+        let audioDeadline = Date().addingTimeInterval(20)
+        while state != .idle, Date() < audioDeadline { try? await Task.sleep(for: .milliseconds(100)) }
+        let transcriptDeadline = Date().addingTimeInterval(30)
+        while isFinalisingTranscript, Date() < transcriptDeadline { try? await Task.sleep(for: .milliseconds(100)) }
+        await releaseSpeechReservations()
     }
 
     // MARK: - Test hooks

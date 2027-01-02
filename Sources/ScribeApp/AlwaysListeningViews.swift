@@ -22,7 +22,7 @@ struct AlwaysListeningSection: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             Text(controller.statusLine)
-                .font(.caption)
+                .font(.sized(.caption))
                 .foregroundStyle(statusTint)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -32,8 +32,8 @@ struct AlwaysListeningSection: View {
             // to, and the answer — the microphone plus everything this machine
             // is playing — is precisely the part somebody would want to know
             // before arming it, not after.
-            Text("Records your microphone and your computer's audio")
-                .font(.caption2)
+            Text(controller.mode.isArmed ? "It hears your microphone and everything your Mac plays." : "When on, it hears your microphone and everything your Mac plays.")
+                .font(.sized(.caption2))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,7 +43,8 @@ struct AlwaysListeningSection: View {
                 tally
             }
         }
-        .padding(10)
+        // In a box only while it is on. Otherwise it is in line with the rest.
+        .padding(controller.mode.isArmed ? 10 : 0)
         .background(background)
         .overlay(
             RoundedRectangle(cornerRadius: 8)
@@ -56,7 +57,7 @@ struct AlwaysListeningSection: View {
             Image(systemName: controller.mode.isArmed ? "ear.fill" : "ear")
                 .foregroundStyle(statusTint)
             Text("Always Listening")
-                .font(.callout.weight(.medium))
+                .font(.sized(.callout).weight(.medium))
             Spacer(minLength: 0)
             Toggle("", isOn: Binding(
                 get: { controller.mode.isArmed },
@@ -101,14 +102,13 @@ struct AlwaysListeningSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(capturedSummary)
                 if controller.pendingTranscriptions > 0 {
-                    Text("\(controller.pendingTranscriptions) waiting to be transcribed "
-                       + "— runs when the room is quiet")
+                    Text("\(controller.pendingTranscriptions) waiting to be written down, when the room is quiet")
                 }
                 if controller.emptyConversationsDiscarded > 0 {
-                    Text("\(controller.emptyConversationsDiscarded) discarded as silence")
+                    Text("\(controller.emptyConversationsDiscarded) without a word in them, not kept")
                 }
             }
-            .font(.caption2)
+            .font(.sized(.caption2))
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -159,10 +159,10 @@ struct AlwaysListeningSettings: View {
                     }
                 }
             } header: {
-                Text("Retention")
+                Text("How long")
             } footer: {
                 Text(retentionExplanation)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
 
             Section {
@@ -170,29 +170,21 @@ struct AlwaysListeningSettings: View {
                     get: { engine.settings.alwaysListeningSplitSilence },
                     set: { engine.settings.alwaysListeningSplitSilence = $0 }
                 ), in: 5...600, step: 5) {
-                    LabeledContent("Split conversations after") {
-                        Text("\(Int(engine.settings.alwaysListeningSplitSilence))s of silence")
+                    LabeledContent("A conversation ends after") {
+                        Text("\(Int(engine.settings.alwaysListeningSplitSilence)) seconds of silence")
                             .monospacedDigit()
                     }
                 }
-                LabeledContent("Stop below") {
+                LabeledContent("Stops when the disk has less than") {
                     Text(ByteCountFormatter.string(
                         fromByteCount: engine.settings.alwaysListeningReserveBytes,
                         countStyle: .file))
                 }
             } header: {
-                Text("Behaviour")
+                Text("How it works")
             } footer: {
-                Text("A gap that long ends the current conversation and saves it; the next "
-                   + "person to speak starts a new one. Always Listening records both your "
-                   + "microphone and your computer's own audio, so a call is captured from "
-                   + "both ends rather than only yours — everything audible on this Mac, "
-                   + "including anything else playing at the time. It writes nothing to "
-                   + "disk while the room is quiet, and about 46 MB for each hour of "
-                   + "actual conversation. It stops on its own well before the disk is "
-                   + "full, because nobody is watching it. macOS shows an orange dot in "
-                   + "the menu bar for as long as the microphone is open.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("It hears your microphone and everything your Mac plays, and keeps only conversations. While the room is quiet nothing is saved. An hour of talking takes about 46 MB. Your Mac shows an orange dot in the menu bar for as long as it is on.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -207,11 +199,8 @@ struct AlwaysListeningSettings: View {
     private var retentionExplanation: String {
         let days = engine.settings.alwaysListeningRetentionDays
         if days == 0 {
-            return "Nothing is deleted automatically. Always Listening will accumulate "
-                 + "indefinitely if you leave it armed."
+            return "Nothing is deleted. The recordings pile up for as long as it is on."
         }
-        return "Recordings Always Listening made on its own are deleted after \(days) days. "
-             + "Recordings you started yourself are never deleted automatically, however "
-             + "old they get."
+        return "Only what Always Listening recorded by itself is deleted then. What you recorded yourself is never deleted."
     }
 }

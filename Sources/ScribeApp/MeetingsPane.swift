@@ -89,7 +89,7 @@ struct MeetingsPane: View {
                     Button("Clear", systemImage: "xmark.circle.fill") { filter = "" }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Palette.quiet).help("Clear")
                 }
             }
-            .font(.system(size: 13)).padding(.horizontal, 10).frame(height: 30)
+            .font(.sized(13)).padding(.horizontal, 10).frame(height: 30)
             .background(Palette.page.opacity(0.7), in: Capsule())
             .overlay { Capsule().strokeBorder(Palette.line.opacity(0.10), lineWidth: 1) }
             .padding(Space.medium)
@@ -189,9 +189,9 @@ struct MeetingRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(session.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
-            Text("\(session.createdAt.formatted(date: .omitted, time: .shortened)), \(spokenLength(session.duration))").font(.system(size: 12)).foregroundStyle(Palette.quiet)
-            Label(state.text, systemImage: state.symbol).font(.system(size: 11)).foregroundStyle(Palette.quiet).lineLimit(1)
+            Text(session.title).font(.sized(13, weight: .semibold)).lineLimit(2)
+            Text("\(session.createdAt.formatted(date: .omitted, time: .shortened)), \(spokenLength(session.duration))").font(.sized(12)).foregroundStyle(Palette.quiet)
+            Label(state.text, systemImage: state.symbol).font(.sized(11)).foregroundStyle(Palette.quiet).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8).padding(.horizontal, 12)

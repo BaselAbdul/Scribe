@@ -13,7 +13,7 @@ struct AppearanceSettingsTests {
 
     @MainActor
     private func makeDefaults() -> UserDefaults {
-        UserDefaults(suiteName: "scribe.appearance.\(UUID().uuidString)")!
+        UserDefaults(suiteName: "\(NSTemporaryDirectory())scribe.appearance.\(UUID().uuidString)")!
     }
 
     @MainActor

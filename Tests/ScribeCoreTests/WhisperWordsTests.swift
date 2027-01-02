@@ -48,7 +48,7 @@ struct WhisperWordsTests {
 
     @Test("A Mac starts out with Whisper")
     @MainActor func standard() throws {
-        let name = "whisper-default-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
+        let name = "\(NSTemporaryDirectory())whisper-default-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         #if os(macOS)
         #expect(Settings(defaults: defaults).transcriptionEngine == .whisperOnly)

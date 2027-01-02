@@ -166,9 +166,17 @@ final class MacLink {
             let folder = engine.store.directory(for: session.id), id = session.id
             status = .sending(id, 0)
             let names = ["session.json"] + session.tracks.map(\.fileName)
-            let manifest = try await Task.detached { try LinkManifest(id: id, folder: folder, names: names) }.value
-            _ = try await client.send(manifest, from: folder) { fraction in
-                Task { @MainActor in if case .sending(id, _) = self.status { self.status = .sending(id, fraction) } }
+            let hasNotes = FileManager.default.fileExists(atPath: folder.appendingPathComponent(NoteBook.fileName).path)
+            func send(_ names: [String]) async throws {
+                let manifest = try await Task.detached { try LinkManifest(id: id, folder: folder, names: names) }.value
+                _ = try await client.send(manifest, from: folder) { fraction in
+                    Task { @MainActor in if case .sending(id, _) = self.status { self.status = .sending(id, fraction) } }
+                }
+            }
+            do { try await send(names + (hasNotes ? [NoteBook.fileName] : [])) } catch LinkError.refused where hasNotes {
+                // A Mac that was not brought up to date yet takes nothing it does not know.
+                // The recording matters more than what was jotted down about it.
+                try await send(names)
             }
             // Another Mac may have been paired while this one was being sent to.
             try Task.checkCancellation()
@@ -208,6 +216,9 @@ final class MacLink {
                 let kept = found.applying(told[result.id] ?? [:]).applying(record.decided[result.id] ?? [:])
                 try? insights.save(kept)
                 PhoneLibrary.shared.adopt(kept)
+            }
+            if let notes = result.notes, (try? JSONDecoder().decode(NoteBook.self, from: notes)) != nil {
+                try? notes.write(to: engine.store.directory(for: result.id).appendingPathComponent(NoteBook.fileName), options: .atomic)
             }
             record.stamps[result.id] = result.stamp
         }

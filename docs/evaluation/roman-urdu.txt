@@ -1,0 +1,43 @@
+// An invented meeting, mostly in Roman Urdu as people write it. Nobody here is real. It starts on Wednesday 30 December 2026.
+
+== Daftar ki baatein
+Sana: assalam o alaikum, sab theek hai
+You: walaikum assalam, jee sab theek
+Bilal: meri awaz aa rahi hai
+Sana: haan aa rahi hai
+Bilal: to pehle website ki baat karte hain
+You: jee bilkul
+Bilal: naya page tayyar hai lekin mobile par theek nahi dikh raha {risk|keyFact}
+Sana: kya masla hai
+Bilal: buttons ek doosre ke upar aa jate hain
+You: accha
+Bilal: main isko jumeraat tak theek kar dunga {commitment Bilal 2026-12-31}
+Sana: theek hai shukriya
+You: aur client ne kya kaha
+Sana: client ko rang pasand nahi aaya, woh neela chahte hain {keyFact|risk|disagreement|decision}
+Bilal: phir se neela
+Sana: haan phir se
+You: chalo theek hai, faisla ye hai ke hum neela hi rakhenge {decision}
+Sana: okay
+Bilal: okay
+You: main client ko aaj shaam tak bata dunga {commitment You 2026-12-30}
+Sana: bohat accha
+Bilal: kal bijli chali gayi thi, sara kaam ruk gaya
+Sana: hamare yahan bhi
+You: haan har jagah yehi haal hai
+Sana: accha paison ki baat, is mahine ka kharcha do lakh se zyada ho gaya hai {keyFact|risk}
+You: itna zyada kaise
+Sana: server ka bill barh gaya hai
+Bilal: dekhna parega
+You: kaun dekhega ye {#server openQuestion}
+Sana: abhi pata nahi, agli meeting mein baat karte hain {#server}
+Bilal: theek hai
+You: naye larke ka interview kab hai
+Sana: peer ko subah gyarah baje {keyFact}
+You: main us mein shamil ho jaunga {commitment You *}
+Sana: zabardast
+Bilal: mujhe lagta hai ke hamein ek designer bhi chahiye {idea|openQuestion|keyFact}
+Sana: dekhte hain
+You: chalein phir, khuda hafiz
+Sana: khuda hafiz
+Bilal: Allah hafiz

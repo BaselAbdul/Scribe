@@ -1,0 +1,440 @@
+// An invented meeting, long and as untidy as real ones. Nobody here is real. The format is explained in
+// understanding-cases.txt. "Somebody" is a line whose speaker is not known, and "Screen" is what was on the
+// screen at that moment.
+
+== Long and noisy
+Tara: any questions
+Tara: matlab
+Tara: back now
+Tara: then the then the other
+Tara: so we moved it here
+Tara: my internet is slow today
+Tara: back now
+Tara: see now it came
+You: last time also we discussed
+You: data is not real
+You: loading loading
+Rishi: it was pending before
+Tara: okay nice
+Tara: I think it is fine
+You: one second
+You: so the user comes here
+You: okay okay
+You: my internet is slow today
+You: so we have this list
+You: theek hai
+You: wait I lost you
+Tara: of the and get off from
+Tara: people were confused
+Tara: ye wala page
+Tara: the second tab yes
+Tara: going to the to the calendar
+Tara: and that was it that
+You: my internet is slow today
+You: bilkul
+You: maybe later
+Tara: so the user comes here
+You: and that was it that
+You: four by four of that
+Rishi: I will send the signed contract to the client by Monday {#contract commitment Rishi}
+Tara: next one is reports
+Tara: no from home
+You: as I told you before
+You: ye wala page
+Tara: so we have this list
+Tara: next one is reports
+Screen: Dashboard · User Management · 8 · Team Management · 4/4 · Calendar · December 24 2026 · Today · Week · Month
+Tara: like you know
+Tara: last time also we discussed
+Tara: the second tab yes
+Tara: so the user comes here
+Tara: right
+Rishi: back now
+Rishi: and then there is a filter
+Rishi: going to the to the calendar
+Rishi: so it will it will be the
+Tara: sorry go ahead
+You: don't worry about the colours
+You: sahi hai
+You: yes yes
+You: and it shows a message
+You: task can do a
+You: this is only the demo
+You: from the this one of
+You: sorry go ahead
+You: how was your weekend
+Rishi: the second tab yes
+Rishi: it do like this that
+Rishi: are you in the office today
+You: achha
+You: the second tab yes
+You: so we moved it here
+You: okay so final decision {#fifteenth decision}
+You: we launch on the fifteenth of January and not before {#fifteenth}
+Rishi: achha
+Rishi: and it shows a message
+Rishi: as I told you before
+Rishi: and that was it that
+Rishi: can you hear me
+You: so we have this list
+You: the font will change
+You: last time also we discussed
+Tara: yes so reports
+Tara: so we have this list
+Tara: sahi hai
+Tara: no no you go ahead
+Tara: is it visible now
+Tara: hum dekh lenge
+Tara: it do like this that
+You: are you in the office today
+You: this is only the demo
+You: where were we
+You: of the and get off from
+Tara: then the then the other
+Tara: ji ji
+You: ye wala page
+Rishi: so this one here
+Rishi: the thing is
+Rishi: we finished it last week
+Rishi: hmm
+Rishi: so moving on
+Tara: it do like this that
+Tara: user management it is it is
+Rishi: loading loading
+Rishi: if you click on this
+Tara: theek hai
+Tara: no from home
+Rishi: okay okay
+Tara: in excel also
+You: I will talk to finance about the forty thousand rupees {#finance commitment You}
+Rishi: and then there is a filter
+Tara: wait I lost you
+Rishi: and it shows a message
+Rishi: data is not real
+Tara: haha
+Tara: four by four of that
+Tara: reports are here
+Tara: right
+Tara: from the this one of
+You: loading loading
+You: in the old version it was different
+You: you can export it
+You: same thing here
+You: looks good to me
+You: looks good to me
+Tara: back now
+You: see now it came
+Rishi: so this is the count
+You: one second
+You: going to the to the calendar
+You: wait I lost you
+You: right
+You: can you repeat
+Rishi: the font will change
+Rishi: so moving on
+Rishi: going to the to the calendar
+Rishi: sorry go ahead
+Rishi: let me share my screen
+You: then the then the other
+Rishi: you can export it
+Tara: it takes some time
+Tara: that is why
+Tara: are you in the office today
+Tara: back now
+You: so this is the count
+You: and this is the total
+You: as I told you before
+You: haha
+Tara: one problem is two of the payment tests are still failing {#payment risk}
+Rishi: ye wala page
+You: no no you go ahead
+You: theek hai
+You: the second tab yes
+You: so we have this list
+You: yes yes
+Tara: it was good
+Tara: the font will change
+Screen: Save Changes · Cancel · Export to Excel · Reports · 24 rows
+Tara: ye wala page
+Tara: one second
+Tara: ji ji
+Tara: the thing is
+You: in the old version it was different
+You: people were confused
+You: data is not real
+Rishi: makes sense
+Rishi: of the and get off from
+Rishi: no I am good
+Rishi: ye wala page
+Rishi: of the and get off from
+You: on the reports page
+You: ye wala page
+You: maybe later
+You: if you click on this
+You: don't worry about the colours
+You: makes sense
+You: matlab
+Rishi: so what I was saying
+Tara: who is going to train the new support people {#support openQuestion}
+Tara: we don't know yet {#support}
+Rishi: haan visible hai
+Tara: you can filter by name
+Tara: so this is the count
+Tara: this part is done already
+You: bilkul
+Tara: user management it is it is
+Rishi: so we have this list
+Rishi: then the then the other
+Rishi: it takes some time
+Rishi: so what I was saying
+Rishi: hmm
+Rishi: is it visible now
+You: then it goes to the next page
+You: phone aa raha hai
+Rishi: see now it came
+Rishi: abhi ke liye theek hai
+Rishi: abhi ke liye theek hai
+Rishi: one second
+You: yes so reports
+Tara: this is only the demo
+Tara: four by four of that
+You: next one is reports
+You: task can do a
+You: carry on please
+You: the thing is
+Rishi: and then there is a filter
+Tara: main kal tak design team se approval le lungi {#approval commitment Tara}
+Rishi: so that is the flow
+Rishi: maybe later
+Rishi: it was good
+Rishi: no no you go ahead
+Rishi: last time also we discussed
+Rishi: and it shows a message
+Rishi: how was your weekend
+Tara: ji ji
+Tara: hum dekh lenge
+Tara: it is the same as before
+Tara: so we have this list
+Tara: of the and get off from
+Rishi: where were we
+You: hmm
+You: if you click on this
+You: there was so much traffic
+You: the font will change
+Tara: hmm
+Tara: where were we
+Tara: so that is the flow
+Tara: this screen here
+Tara: phone aa raha hai
+Tara: matlab
+Tara: so what I was saying
+Tara: and this is the total
+Tara: people were confused
+Rishi: we are not going to build the mobile app this quarter {#mobile decision}
+Rishi: everybody agreed on that {#mobile}
+Rishi: then the then the other
+Tara: so we moved it here
+Tara: data is not real
+You: it was pending before
+You: wait I lost you
+Rishi: people were confused
+Rishi: and it shows a message
+Rishi: loading loading
+Rishi: one second
+Rishi: ye wala page
+Rishi: no from home
+Rishi: ji ji
+You: abhi ke liye theek hai
+You: so basically
+You: yes yes
+You: right
+You: and this is the total
+You: like you know
+You: so it will it will be the
+Tara: same thing here
+Tara: the font will change
+Tara: the font will change
+Tara: no no you go ahead
+Tara: hmm
+Tara: I said the second tab
+Tara: haha
+Tara: theek hai
+Tara: yes so reports
+Rishi: the thing is
+Rishi: so this one here
+You: are you in the office today
+You: no from home
+You: so basically
+Screen: Inbox · 12 · Settings · Profile · Log out · Version 4.2
+Rishi: the client's budget is twelve lakh rupees in total {#lakh keyFact}
+Rishi: this screen here
+Rishi: so basically
+Rishi: it do like this that
+Rishi: task can do a
+Rishi: last time also we discussed
+Rishi: it takes some time
+You: can you repeat
+Rishi: okay nice
+Rishi: can you repeat
+Rishi: okay nice
+Rishi: user management it is it is
+You: no from home
+You: hum dekh lenge
+You: user management it is it is
+You: there was so much traffic
+You: the second tab yes
+You: if you click on this
+You: loading loading
+Tara: let us see
+Tara: and that was it that
+Tara: so it will it will be the
+Tara: then the then the other
+Tara: next one is reports
+Tara: and that was it that
+Tara: yes yes
+Tara: people were confused
+Rishi: and this is the total
+Rishi: and it shows a message
+Rishi: then the then the other
+Rishi: right
+Tara: now it is there
+Rishi: wait I lost you
+Rishi: going to the to the calendar
+Rishi: I can fix the login bug but only after Wednesday {#login commitment Rishi}
+Tara: the thing is
+Tara: user management it is it is
+Tara: on the reports page
+Tara: the font will change
+Tara: theek hai
+You: the thing is
+Rishi: yes so reports
+Rishi: so it will it will be the
+Rishi: on the reports page
+Rishi: can you repeat
+Rishi: theek hai
+You: wait I lost you
+You: the font will change
+You: it takes some time
+You: so we moved it here
+Rishi: where were we
+Rishi: this is only the demo
+Rishi: it was pending before
+Rishi: maybe later
+Rishi: so that is the flow
+Rishi: don't worry about the colours
+Rishi: back now
+Rishi: so this is the count
+Rishi: how was your weekend
+Rishi: bilkul
+Rishi: loading loading
+Rishi: so we have this list
+Rishi: user management it is it is
+Rishi: next one is reports
+Rishi: don't worry about the colours
+Rishi: wait I lost you
+Rishi: last time also we discussed
+Rishi: looks good to me
+Rishi: don't worry about the colours
+Rishi: okay okay
+Rishi: bilkul
+You: okay nice
+Tara: I don't agree {#pricing disagreement}
+Tara: I want to keep the old pricing and you want the new one {#pricing}
+You: it was pending before
+Tara: are you in the office today
+Tara: yes yes
+Rishi: so this one here
+Rishi: going to the to the calendar
+Tara: it is the same as before
+Tara: this part is done already
+Tara: so this one here
+Tara: like you know
+Tara: where were we
+Tara: I said the second tab
+Tara: carry on please
+Tara: I said the second tab
+Tara: task can do a
+Tara: see now it came
+Tara: one second
+You: back now
+You: phone aa raha hai
+Rishi: right
+Rishi: my internet is slow today
+Rishi: like you know
+Rishi: and it shows a message
+Rishi: right
+Rishi: now it is there
+Tara: then it goes to the next page
+Tara: wait I lost you
+Tara: so it will it will be the
+Tara: no I am good
+You: one second
+You: any questions
+You: how was your weekend
+You: and it shows a message
+Rishi: you can export it
+Rishi: so we have this list
+Tara: so we have this list
+Rishi: yes yes
+Tara: so we have this list
+Tara: haan visible hai
+You: changing what we said earlier {#twentieth decision}
+You: the launch moves to the twentieth of January {#twentieth}
+Rishi: hum dekh lenge
+Rishi: no no you go ahead
+Rishi: then it goes to the next page
+Rishi: so we moved it here
+You: in excel also
+You: there was so much traffic
+You: the thing is
+You: and he clicks save
+You: same thing here
+Tara: carry on please
+Tara: see now it came
+You: and that was it that
+Rishi: ji ji
+Rishi: ye wala page
+Rishi: one second
+You: let me share my screen
+You: sahi hai
+Rishi: task can do a
+Rishi: it was good
+Rishi: loading loading
+Tara: loading loading
+Tara: phone aa raha hai
+Tara: sorry about that
+Tara: okay nice
+Tara: last time also we discussed
+Tara: sahi hai
+Tara: so we have this list
+Tara: bilkul
+Tara: data is not real
+You: makes sense
+You: one second
+You: and this is the total
+You: where were we
+Rishi: that is why
+Tara: maybe later
+Tara: we finished it last week
+You: before we close {#minutes commitment You}
+You: I will share the minutes and the test report tonight {#minutes}
+Rishi: you can export it
+Rishi: no I am good
+Rishi: that is why
+You: phone aa raha hai
+You: no I am good
+You: okay okay
+Tara: my internet is slow today
+Tara: hmm
+Tara: back now
+Rishi: user management it is it is
+Rishi: user management it is it is
+Rishi: back now
+You: we finished it last week
+You: ji ji
+You: ek minute
+You: my internet is slow today
+You: are you in the office today
+You: haha
+Tara: next one is reports
+You: and it shows a message
