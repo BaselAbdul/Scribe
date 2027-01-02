@@ -152,5 +152,5 @@ case "${1:-}" in
     check)  # All at once, because a device that is far away takes its time.
             check_mac >"$WORK/1" & check_device "iPhone: " iOS "" >"$WORK/2" & check_device "Watch:  " watchOS .watchkitapp >"$WORK/3" & wait
             cat "$WORK/1" "$WORK/2" "$WORK/3" ;;
-    *)      sed -n '2,10p' "$0"; exit 2 ;;
+    *)      sed -n '2,9p' "$0"; exit 2 ;;
 esac

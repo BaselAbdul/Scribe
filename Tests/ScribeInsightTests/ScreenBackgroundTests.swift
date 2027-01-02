@@ -57,8 +57,12 @@ struct ScreenBackgroundTests {
     /// Four minutes, 500 words spoken and 4,700 on the screen, which is what a real one had.
     static let crowded: MeetingText = {
         let menu = "File · Edit · View · Window · Help · Inbox · Drafts · Share"
-        let shown = (0..<10).map { page in
-            line(menu + " · " + (0..<80).map { "row \(page) \($0) of some other table" }.joined(separator: " · ") + (page == 4 ? " · Launch moved to 14 March by Ravi" : ""), Double(page) * 24, .screen)
+        // In small steps: in one expression, a slower Mac gives up on working out the types.
+        let shown = (0..<10).map { (page: Int) -> EvidenceLine in
+            let rows: [String] = (0..<80).map { "row \(page) \($0) of some other table" }
+            var text = ([menu] + rows).joined(separator: " · ")
+            if page == 4 { text += " · Launch moved to 14 March by Ravi" }
+            return line(text, Double(page) * 24, .screen)
         }
         let said = (0..<50).map { line($0 == 21 ? "and Ravi has moved the launch to 14 March now" : "we talk about this and that for a while now", Double($0) * 4.8) }
         return meeting(shown + said)
